@@ -8,6 +8,8 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 First release: Breakpoint Events, a multi-tenant event and ticketing web
 application in Go, built twice from one code base.
 
