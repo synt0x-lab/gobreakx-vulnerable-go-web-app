@@ -68,6 +68,21 @@ sed 's#url: http://localhost:8080#url: http://app:8080#' "$tree/api/openapi.yaml
 
 declare -A seconds nuclei_seconds
 
+# wait_up waits until the application answers through the edge proxy.
+# Compose's --wait is not used: some Compose releases fail it for services
+# whose healthcheck is disabled (edge, partner), others accept it.
+wait_up() {
+	if ! curl -fsS -o /dev/null --retry 90 --retry-delay 2 --retry-all-errors --max-time 5 \
+		http://127.0.0.1:8080/api/v1/events; then
+		echo "bench-dast: the $1 build did not answer on 127.0.0.1:8080" >&2
+		"${compose[@]}" ps -a >&2
+		"${compose[@]}" logs --no-color --tail 50 app edge >&2
+		exit 1
+	fi
+}
+
+docker compose version >&2
+
 # auth_rule returns ZAP options that add the bearer token to every request.
 auth_rule() {
 	local r=replacer.full_list\(0\)
@@ -88,10 +103,11 @@ for variant in vulnerable secure; do
 		# Compose names the image ${GBX_IMAGE}:${GBX_TAG}; split at the
 		# digest's colon, that is <name>@sha256 and <hex>.
 		ref=${image[$variant]}
-		GBX_IMAGE=${ref%:*} GBX_TAG=${ref##*:} "${compose[@]}" up -d --no-build --pull missing --wait >&2
+		GBX_IMAGE=${ref%:*} GBX_TAG=${ref##*:} "${compose[@]}" up -d --no-build --pull missing >&2
 	else
-		GBX_TAGS=$tags GBX_TAG=dev${tags:+-$tags} "${compose[@]}" up -d --build --wait >&2
+		GBX_TAGS=$tags GBX_TAG=dev${tags:+-$tags} "${compose[@]}" up -d --build >&2
 	fi
+	wait_up "$variant"
 
 	jar=$(mktemp)
 	curl -fsS -c "$jar" -H 'Content-Type: application/json' \

@@ -8,6 +8,11 @@ retired.
 
 ## [Unreleased]
 
+- Measurement: the DAST bench waits for the application to answer through
+  the edge proxy instead of `docker compose up --wait`, which some Compose
+  releases fail for services without a healthcheck (the results workflow
+  stopped there on GitHub's runner).
+
 ## [0.1.1] - 2026-12-16
 
 The application, the vulnerable and secure trees, the cases and their
