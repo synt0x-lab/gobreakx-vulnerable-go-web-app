@@ -1,4 +1,4 @@
-# Shared CI setup: Go from go.mod, Task and
+# Shared CI setup: Go at the exact release the images are built with, Task and
 # golangci-lint at exact versions (verified by the Go checksum database),
 # optionally pnpm and Node.js. Third-party actions are pinned by commit SHA.
 name: Setup
@@ -15,7 +15,10 @@ runs:
   steps:
     - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:
-        go-version-file: go.mod
+        # The exact release of the Dockerfile's golang image: go.mod says
+        # only "go 1.27", which the runner may resolve to an older patch
+        # release, and govulncheck judges the standard library by it.
+        go-version: "1.27.5"
         cache-dependency-path: |
           go.sum
           tools/go.sum
@@ -25,7 +28,7 @@ runs:
       run: |
         # Exact versions; keep in sync with Taskfile.yml.
         go install github.com/go-task/task/v3/cmd/task@v3.54.0
-        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
     - if: inputs.web == 'true'
       uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0

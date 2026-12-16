@@ -8,6 +8,27 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-16
+
+Both images are built with Go 1.27.5. The cases and their ground truth are
+unchanged from 0.1.1; the ground truth differs only in its version and
+commit, and in the commit of the generated Git history that VA-SECRET-02
+names, whose hash follows the exported tree.
+
+- Go 1.27.5 for the images and CI: 1.27.4 is affected by six
+  standard-library advisories (GO-2026-7037, -7038, -7039, -7049, -7051,
+  -7052; net/http, encoding/json, mime/multipart), which the 0.1.0 and
+  0.1.1 images, the secure one included, carry. The CI setup pins the exact
+  release instead of resolving `go 1.27` from go.mod, so the measurement
+  judges the standard library by the release the images use. The secure
+  production Dockerfile of VA-IAC-01 pins the same image.
+- `bench/known-noise.yaml` lists the six advisories for govulncheck: they
+  were the unreviewed findings of the 0.1.1 results.
+- The results workflow removes setup-go's problem matcher before the
+  scanners run, so scanner diagnostics about the measured tree (osv-scanner's
+  call analysis without network) no longer appear as error annotations.
+- CI installs golangci-lint 2.16.0, the version `task tools:check`
+  requires; it installed 2.15.0.
 - Measurement: the DAST bench waits for the application to answer through
   the edge proxy instead of `docker compose up --wait`, which some Compose
   releases fail for services without a healthcheck (the results workflow

@@ -57,6 +57,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: No Go problem matcher for scanner output
+        # setup-go turns "<file>.go:<line>: <message>" lines into error
+        # annotations. Here such lines are scanner diagnostics about the
+        # measured tree (osv-scanner's call analysis without network,
+        # bench/tool-review.yaml), not errors of this run.
+        run: echo "::remove-matcher owner=go::"
       - name: Release files and images, signatures verified
         run: task results:fetch VERSION="$TAG"
         env:
@@ -70,7 +76,7 @@ jobs:
         id: score
         run: |
           task score VERSION="${TAG#v}"
-          file=$(cd bench/out && ls gobreakx-results-"${TAG#v}"-*.json)
+          file=$(cd bench/out && ls gobreakx-results-"${TAG#v}"-????-??-??.json)
           echo "file=$file" >> "$GITHUB_OUTPUT"
           cat "bench/out/${file%.json}.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

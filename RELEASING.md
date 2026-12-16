@@ -169,7 +169,7 @@ task results:fetch VERSION=v1.0.0
 task bench VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench
 task bench:dast VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench IMAGES=dist/release/images_1.0.0.txt
 task score VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench
-f=$(ls bin/rehearsal/bench/gobreakx-results-1.0.0-*.json)
+f=$(ls bin/rehearsal/bench/gobreakx-results-1.0.0-????-??-??.json)
 task results:sign FILE="$f" COSIGN_FLAGS="$OFFLINE"
 task results:verify FILE="$f" COSIGN_VERIFY_FLAGS="--key bin/rehearsal/cosign.pub --insecure-ignore-tlog"
 ```

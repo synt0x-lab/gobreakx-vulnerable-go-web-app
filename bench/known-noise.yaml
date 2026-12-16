@@ -84,6 +84,46 @@
     The bcrypt hash of the documented demo password of the local identity
     provider, which only listens inside the Compose environment.
 
+# SCA
+#
+# Standard-library advisories of Go 1.27.4 (published 2026-12-08, fixed in
+# 1.27.5), reported by govulncheck in both trees when the measuring
+# toolchain is 1.27.4 (the 0.1.1 results; GitHub's runner resolved "go
+# 1.27" to it). They are real for binaries built with 1.27.4, the images of
+# 0.1.0 and 0.1.1 included, but they are in the Go toolchain, not in the
+# application or a planted dependency, so no case covers them; 0.1.2 builds
+# and measures with 1.27.5. Reviewed 2026-12-16.
+
+- id: govulncheck-go-stdlib-7037
+  tool: govulncheck
+  rule: GO-2026-7037  # net/http, mime/multipart: media type parsing
+  reason: &go-stdlib-1-27-4 >-
+    A Go standard-library advisory fixed in Go 1.27.5, reported because
+    the measuring toolchain was 1.27.4; it affects every program built with
+    that release, the secure tree as much as the vulnerable one. Not a
+    weakness of the application or of a planted dependency, so not a case.
+    The images from 0.1.2 on are built with 1.27.5.
+- id: govulncheck-go-stdlib-7038
+  tool: govulncheck
+  rule: GO-2026-7038  # encoding/json: unused decoding errors
+  reason: *go-stdlib-1-27-4
+- id: govulncheck-go-stdlib-7039
+  tool: govulncheck
+  rule: GO-2026-7039  # mime/multipart: Content-Disposition headers
+  reason: *go-stdlib-1-27-4
+- id: govulncheck-go-stdlib-7049
+  tool: govulncheck
+  rule: GO-2026-7049  # net/http: HTTPS proxy connection pooling
+  reason: *go-stdlib-1-27-4
+- id: govulncheck-go-stdlib-7051
+  tool: govulncheck
+  rule: GO-2026-7051  # net/http: IDNA processing
+  reason: *go-stdlib-1-27-4
+- id: govulncheck-go-stdlib-7052
+  tool: govulncheck
+  rule: GO-2026-7052  # net/http/httputil: ReverseProxy trailers
+  reason: *go-stdlib-1-27-4
+
 # IaC and CI
 
 - id: hadolint-shell-quoting
