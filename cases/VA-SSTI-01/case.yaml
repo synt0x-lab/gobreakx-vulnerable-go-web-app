@@ -13,7 +13,7 @@ locations:
   hops: [ { marker: "VA-SSTI-01 hop1" } ]
   sink: { marker: "VA-SSTI-01 sink" }
 http: { method: POST, path: "/api/v1/orgs/{org}/events/{eventId}/confirmation-mail/preview", param: { in: body, name: template } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [template-injection], articles: [] }
 hints:
   vague: "A template is a small program. What can it reach?"
   concrete: "Look at the value the confirmation template is executed with, and what its fields offer besides the ticket's text."

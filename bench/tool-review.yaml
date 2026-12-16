@@ -1,0 +1,102 @@
+# Reviewed low results (RELEASING.md, "The baseline measurement").
+#
+# Before results are published, a tool that scores 0% or conspicuously low
+# in its class is checked for a broken run: wrong mode, missing
+# authentication, inputs the scanner never received. Each entry records
+# what was checked, how, and the verdict: either the run was fixed (and
+# what changed), or the low number is the tool's real result in this
+# set-up, with the reason. The reasons belong in the limitations of any
+# write-up of the results. gbx-score does not read this file.
+#
+# Reviewed against the dev run of 2026-12-15 (bench/out) and re-checked on
+# 2026-12-16 with the same pinned images.
+
+- tool: trufflehog
+  class: secret
+  result: "0 of 2 real cases (VA-SECRET-01, VA-SECRET-02), 0 findings at all"
+  suspicion: >-
+    The scanner reports only verified secrets, or does not read the Git
+    history.
+  checked:
+    - >-
+      The run already uses --no-verification, so unverified matches are
+      reported; its log says verified_secrets 0, unverified_secrets 0.
+    - >-
+      Positive control: a copy of the vulnerable tree with history, plus one
+      commit that adds a file with an AWS access key and a GitHub token in
+      their documented formats (made-up values) and a later commit that
+      deletes it. The same image and command report both (Github, AWS) at
+      the adding commit: unverified results and deleted files in the
+      history are found.
+  verdict: not a configuration error
+  reason: >-
+    TruffleHog finds secrets with detectors for known credential formats
+    (vendor prefixes, key structures) and has no generic high-entropy
+    detector. The planted secrets are application keys, a payment shared
+    secret and database passwords with no vendor format: random strings
+    under the application's own variable names (GBX_KEY,
+    GBX_PAYMENT_SECRET, apiTokenSigningKey). gitleaks matches them with its
+    generic rules. A custom TruffleHog detector for these names would be
+    tuned to the answer key, so the default detectors are measured.
+
+- tool: nuclei
+  class: dast
+  result: "1 of 15 (VA-MISC-01, from the default templates on the base URL)"
+  suspicion: The DAST templates never reached the injection points.
+  checked:
+    - >-
+      Authentication: the token is sent on every request; no operation of
+      a member or organizer was answered with 401.
+    - >-
+      With -v, Nuclei's OpenAPI input logs "skipping optional param (q)
+      ... due to missing value", and the same for sort, page and per_page:
+      it drops optional parameters that have no value. These are the
+      injection points of VA-SQLI-01 (q) and VA-SQLI-02 (sort).
+  verdict: configuration error, fixed
+  fix: >-
+    tools/bench-dast.sh passes values for the optional query parameters
+    (-var q=fuzzing -var page=1 -var per_page=10 -var sort=name). Re-run of
+    the DAST templates against the vulnerable dev build on 2026-12-16:
+    sqli-error-based and time-based-sqli now report q on
+    /api/v1/orgs/{org}/events and sort on .../attendees, i.e. VA-SQLI-01 and
+    VA-SQLI-02. No other DAST template matched. The two templates carry no
+    CWE classification, so their findings were location-only; the run's
+    ruleCWE map now gives both CWE-89, by what they detect (ADR-0018).
+    Rehearsal on the released 0.1.0 files and images, 2026-12-16: Nuclei
+    3 of 15 (VA-SQLI-01, VA-SQLI-02, VA-MISC-01), no false positive. The
+    published measurement uses the fixed script.
+
+- tool: zap
+  class: dast
+  result: "2 of 15 (VA-SQLI-01, VA-SQLI-02; VA-SSTI-01 outside the scope)"
+  suspicion: >-
+    The scan did not get past authentication, or did not attack the
+    parameters of the cases.
+  checked:
+    - >-
+      Authentication works: of 226 client-error responses, 2 are 401 (a
+      sign-in with ZAP's made-up credentials and the unsigned payment
+      notification, both correct) and 9 are 403 on administrator and
+      owner operations, which the organizer token may not call. The SQL
+      injection and template injection hits are on operations that need
+      a signed-in organizer.
+    - >-
+      Path parameters: a re-run with URL-path and header injection
+      enabled (-config scanner.injectable=27) on 2026-12-16 gave the same
+      alerts, so ZAP's default of not injecting into the URL path does not
+      hide any case (VA-TRAV-01 included).
+  verdict: not a configuration error
+  reason: >-
+    The rest of the scope is out of reach of a generic scan: authorization
+    and logic flaws need a second user or knowledge of the business rules
+    (VA-IDOR-01, VA-CSRF-01, VA-EXC-01, VA-AUTH-01, VA-AUTH-02); the CORS
+    rule is not part of the stable release's scan policy (VA-CORS-01);
+    VA-SSRF-01 needs an out-of-band callback, and the bench network has no
+    internet access by design; the error details of VA-EXC-02 are reported
+    as CWE-388, which the case does not accept. Two misses follow from how
+    the bench drives the scan, and are limits of the set-up rather than of
+    ZAP: the API scan imports only the OpenAPI operations, so the
+    server-rendered public event page of VA-XSS-01 (/e/{org}/{slug}) is
+    never requested; and the scan signs in with a bearer token, so no
+    response it sees sets the session cookie of VA-MISC-02, although the
+    cookie rules ran. The same two limits apply to Nuclei's DAST templates.

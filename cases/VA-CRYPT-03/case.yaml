@@ -10,7 +10,7 @@ difficulty: medium
 detectable_by: [sast]
 locations:
   sink: { marker: "VA-CRYPT-03 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [tls], articles: [] }
 hints:
   vague: "An https:// URL is only as good as the check behind it."
   concrete: "Read how the webhook client builds its TLS configuration, and what the default of its setting is."

@@ -10,7 +10,7 @@ difficulty: medium
 detectable_by: [sca]
 locations:
   sink: { marker: "VA-DEP-03 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [JWT-08], concepts: [sca, oidc], articles: [] }
 hints:
   vague: "The vulnerable module is not in your import statements."
   concrete: "Look at the indirect requirements of go.mod and at what the OIDC library uses to read tokens."

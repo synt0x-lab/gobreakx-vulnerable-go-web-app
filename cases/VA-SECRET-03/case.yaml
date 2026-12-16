@@ -11,7 +11,7 @@ detectable_by: []
 lures: [secret, sast]
 locations:
   sink: { marker: "VA-SECRET-03 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [secrets], articles: [] }
 hints:
   vague: "Not every key in a repository opens something."
   concrete: "Find out who reads this file, and when."

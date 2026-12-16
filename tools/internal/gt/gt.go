@@ -88,7 +88,9 @@ type Param struct {
 	Name string `yaml:"name" json:"name"`
 }
 
-// Links point at synt0x.com entities; IDs come from the site's data files.
+// Links point at synt0x.com entities; IDs come from the site's data files,
+// in the site's spelling: checklist items upper case (JWT-07), concepts and
+// articles as lowercase slugs.
 type Links struct {
 	Checks   []string `yaml:"checks" json:"checks"`
 	Concepts []string `yaml:"concepts" json:"concepts"`
@@ -118,6 +120,7 @@ var (
 	owaspRE = regexp.MustCompile(`^A(0[1-9]|10):2025$`)
 	asvsRE  = regexp.MustCompile(`^v5\.0\.0-[0-9]+\.[0-9]+\.[0-9]+$`)
 	slugRE  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	checkRE = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[0-9]{2,}$`)
 )
 
 var detectors = []string{"sast", "dast", "sca", "secret", "iac", "ci", "manual"}
@@ -215,7 +218,12 @@ func (c *Case) Validate() error {
 	if strings.TrimSpace(c.Hints.Vague) == "" || strings.TrimSpace(c.Hints.Concrete) == "" || strings.TrimSpace(c.Hints.Solution) == "" {
 		add("hints.vague, hints.concrete and hints.solution are required")
 	}
-	for _, l := range slices.Concat(c.Links.Checks, c.Links.Concepts, c.Links.Articles) {
+	for _, l := range c.Links.Checks {
+		if !checkRE.MatchString(l) {
+			add("check link %q is not a checklist item ID like JWT-07", l)
+		}
+	}
+	for _, l := range slices.Concat(c.Links.Concepts, c.Links.Articles) {
 		if !slugRE.MatchString(l) {
 			add("link %q is not a lowercase slug", l)
 		}

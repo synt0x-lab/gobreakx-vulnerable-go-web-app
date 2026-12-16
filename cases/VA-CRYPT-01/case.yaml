@@ -10,7 +10,7 @@ difficulty: easy
 detectable_by: [sast]
 locations:
   sink: { marker: "VA-CRYPT-01 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [password-hashing], articles: [] }
 hints:
   vague: "How long would it take to try a billion passwords against a stolen hash?"
   concrete: "Look at the stored form of a password and at the function that produces it."

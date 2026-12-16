@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-XSS-01 source" }
   sink: { marker: "VA-XSS-01 sink" }
 http: { method: GET, path: "/e/{org}/{slug}" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [xss, csp], articles: [] }
 hints:
   vague: "The public event page is built on the server. Where does its content come from?"
   concrete: "html/template escapes everything, except values of one particular type. Follow the event description to the template."

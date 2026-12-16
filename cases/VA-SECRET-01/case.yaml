@@ -10,7 +10,7 @@ difficulty: easy
 detectable_by: [secret, sast]
 locations:
   sink: { marker: "VA-SECRET-01 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [JWT-12], concepts: [secrets, jwt], articles: [] }
 hints:
   vague: "Tokens are signed. With what, and where does it come from?"
   concrete: "Find the function that returns the API token key, and see whether it depends on the configuration."

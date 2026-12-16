@@ -181,9 +181,9 @@ tasks:
       - go run -C tools ./gbx-bench -repo .. -release ../{{.DIST}}/release -version {{.VERSION}} -out ../{{.BENCH_OUT}}/static -tools gosec,opengrep
 
   bench:dast:
-    desc: Run the pinned ZAP API scan and Nuclei against both builds in the Compose environment (stops it afterwards)
+    desc: Run the pinned ZAP API scan and Nuclei against both builds in the Compose environment (stops it afterwards; IMAGES=dist/release/images_<version>.txt runs the released images instead of building)
     cmds:
-      - tools/bench-dast.sh {{.VERSION}} {{.BENCH_OUT}}/dast
+      - tools/bench-dast.sh {{.VERSION}} {{.BENCH_OUT}}/dast {{.IMAGES}}
 
   score:dast:
     desc: Score the last DAST run against the ground truth
@@ -318,8 +318,23 @@ tasks:
       - sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS SHA256SUMS
       - "{{.COSIGN}} sign-blob --yes {{.COSIGN_FLAGS}} --bundle SHA256SUMS.sigstore.json SHA256SUMS"
 
+  # Measurement of a published release (RELEASING.md, "The baseline
+  # measurement"); the results workflow runs these.
+
+  results:fetch:
+    desc: Download a published release into dist/release and verify its SHA256SUMS signature, the files and the image signatures (VERSION=vX.Y.Z)
+    requires: { vars: [VERSION] }
+    cmds:
+      - tools/results-fetch.sh {{.VERSION}} {{.DIST}}/release
+
   results:sign:
-    desc: Sign a measurement results file for the site (FILE; COSIGN_FLAGS); writes FILE.sigstore.json
+    desc: Sign a measurement results file (FILE; COSIGN_FLAGS, keyless in CI); writes FILE.sigstore.json
     requires: { vars: [FILE] }
     cmds:
       - "{{.COSIGN}} sign-blob --yes {{.COSIGN_FLAGS}} --bundle {{.FILE}}.sigstore.json {{.FILE}}"
+
+  results:verify:
+    desc: Verify the signature of a results file (FILE; COSIGN_VERIFY_FLAGS, e.g. --key or the keyless identity)
+    requires: { vars: [FILE, COSIGN_VERIFY_FLAGS] }
+    cmds:
+      - "{{.COSIGN}} verify-blob {{.COSIGN_VERIFY_FLAGS}} --bundle {{.FILE}}.sigstore.json {{.FILE}}"

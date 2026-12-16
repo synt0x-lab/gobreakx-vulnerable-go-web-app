@@ -11,7 +11,7 @@ detectable_by: [ci, sast]
 locations:
   hops: [ { marker: "VA-CI-01 hop1" } ]
   sink: { marker: "VA-CI-01 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [command-injection], articles: [] }
 hints:
   vague: "Not all code of the project is Go."
   concrete: "Look at the workflows and at where data from the triggering event ends up."

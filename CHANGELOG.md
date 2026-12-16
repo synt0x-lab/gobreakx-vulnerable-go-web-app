@@ -8,6 +8,39 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+The application, the vulnerable and secure trees, the cases and their
+ground truth are unchanged from 0.1.0; the ground truth differs only in
+its version and commit. This release adds the cases' links to the site and
+the way measurements are run and published.
+
+- Case links: 32 of the 53 cases name the synt0x.com concepts they are
+  about or cannot be understood without (`links.concepts`, at most three),
+  and the JWT and OAuth/OIDC review checks that would catch them, or that
+  a trap meets (`links.checks`). The other cases have none; `links.articles`
+  stays empty. The links are in the site package only. The exporter now
+  accepts check IDs as the site spells them (`JWT-07`); it required
+  lowercase slugs for every link.
+- Corrected the impact of two cases: in VA-IAC-01 and VA-SECRET-02 the
+  leaked application key signs entry codes and draft preview links, not
+  API tokens (those are signed with the key of VA-SECRET-01).
+- Measurement: the DAST bench gives Nuclei values for the API's optional
+  query parameters. Its OpenAPI input dropped them, so its DAST templates
+  never reached the injection points of VA-SQLI-01 and VA-SQLI-02. Its
+  two SQL injection templates, which carry no CWE, map to CWE-89.
+  `bench/tool-review.yaml` records this check and why TruffleHog finds
+  none of the planted secrets and ZAP finds few of the DAST cases.
+- Results workflow (`.github/workflows/results.yml`): the maintainer starts
+  it from `main` for a published version. It measures the release files
+  and images after verifying the release workflow's signatures, and after
+  an approval signs the results file with its own keyless signature and
+  attaches it to the release (RELEASING.md, "Verifying a results file").
+  New tasks: `results:fetch`, `results:verify`, and `bench:dast
+  IMAGES=...` for the released images.
+- The first published measurement belongs to this version: its results
+  file is attached to the release by the results workflow.
+
 ## [0.1.0] - 2026-12-16
 
 First release: Breakpoint Events, a multi-tenant event and ticketing web

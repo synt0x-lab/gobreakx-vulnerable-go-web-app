@@ -13,7 +13,7 @@ locations:
   hops: [ { marker: "VA-SQLI-02 hop1" } ]
   sink: { marker: "VA-SQLI-02 sink" }
 http: { method: GET, path: "/api/v1/orgs/{org}/events/{eventId}/attendees", param: { in: query, name: sort } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [sql-injection], articles: [] }
 hints:
   vague: "Sorting by a column name: what if the name is not a column?"
   concrete: "Follow the sort parameter from the attendee handler through attendeeOrder into the repository's query."

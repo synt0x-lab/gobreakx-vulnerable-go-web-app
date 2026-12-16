@@ -12,7 +12,7 @@ lures: [sast, dast]
 locations:
   sink: { marker: "VA-SQLI-04 sink" }
 http: { method: GET, path: "/api/v1/events", param: { in: query, name: sort } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [sql-injection], articles: [] }
 hints:
   vague: "A format string in a query is a smell, not a proof."
   concrete: "Find every value that can reach the %s of the public events query."

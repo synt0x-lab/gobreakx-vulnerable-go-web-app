@@ -13,8 +13,9 @@ is part of every clone and fork.
 ## Impact
 
 Whoever has a copy of the repository reads the production secrets with one
-`git show`. With the signing key they forge API tokens and entry codes for
-any user, with the payment secret they mark any ticket as paid, and with
+`git show`. With the application key they make a valid entry code for any
+ticket and a preview link for any draft event, with the payment secret
+they sign payment notifications that mark any ticket as paid, and with
 the database passwords they log in to a database that the production
 Compose file even publishes. Removing the file afterwards changes none of
 this.

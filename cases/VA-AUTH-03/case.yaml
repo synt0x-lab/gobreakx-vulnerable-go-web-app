@@ -12,7 +12,7 @@ lures: [sast]
 locations:
   sink: { marker: "VA-AUTH-03 sink" }
 http: { method: GET, path: "/api/v1/me", param: { in: header, name: Authorization } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [JWT-04, JWT-05], concepts: [jwt], articles: [] }
 hints:
   vague: "Who decides which algorithm checks the signature?"
   concrete: "Look at all the options passed to the token parser, not only the key function."

@@ -3,7 +3,14 @@
 # Compose environment and writes runs.json for gbx-score (formats zap-json
 # and nuclei-jsonl).
 #
-#   tools/bench-dast.sh <version> <out-dir>
+#   tools/bench-dast.sh <version> <out-dir> [<images file>]
+#
+# Without an images file, both builds are built from the author tree. With
+# the images file of a release (images_<version>.txt, after
+# tools/results-fetch.sh has verified it), the released images are run by
+# digest, with deploy/compose.yaml and api/openapi.yaml from the released
+# vulnerable tree in dist/release: the measured application is the
+# released one.
 #
 # The scanners run on the environment's internal network only (no internet
 # access, nothing published on the host) and sign in with an organizer's API
@@ -23,7 +30,25 @@ nuclei_version=3.11.1
 nuclei_image=projectdiscovery/nuclei:v${nuclei_version}@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
 templates_version=10.5.3
 templates_sha256=6a4b0670b52c5186391ed41bbe26de5f14a682aa7dc37aa9bec6e896accf2be5
-compose=(docker compose -f "$repo/deploy/compose.yaml")
+images=${3:-}
+release="$repo/dist/release"
+target=""
+if [[ -n $images ]]; then
+	images=$(realpath "$images")
+	src=$(mktemp -d)
+	trap 'rm -rf "$src"' EXIT
+	tar -xzf "$release/gobreakx-$version-vulnerable-src.tar.gz" -C "$src"
+	tree="$src/gobreakx-$version"
+	image_ref() { awk -v n="$1" '$1 == n { print $2 }' "$images"; }
+	declare -A image=([vulnerable]=$(image_ref gobreakx) [secure]=$(image_ref gobreakx-secure))
+	for v in vulnerable secure; do
+		[[ ${image[$v]} == *@sha256:* ]] || { echo "bench-dast: no $v image pinned by digest in $images" >&2; exit 1; }
+	done
+	target="; released images ${image[vulnerable]} and ${image[secure]}"
+else
+	tree=$repo
+fi
+compose=(docker compose -f "$tree/deploy/compose.yaml")
 network=gobreakx_internal
 mkdir -p "$out/zap" "$out/nuclei"
 chmod 0777 "$out/zap" "$out/nuclei" # the containers write as their own users
@@ -39,7 +64,7 @@ if [[ ! -d $templates ]]; then
 fi
 # The OpenAPI file names the server as localhost; inside the network the
 # application is http://app:8080.
-sed 's#url: http://localhost:8080#url: http://app:8080#' "$repo/api/openapi.yaml" >"$out/nuclei/openapi.yaml"
+sed 's#url: http://localhost:8080#url: http://app:8080#' "$tree/api/openapi.yaml" >"$out/nuclei/openapi.yaml"
 
 declare -A seconds nuclei_seconds
 
@@ -59,7 +84,14 @@ for variant in vulnerable secure; do
 	tags=""
 	[[ $variant == secure ]] && tags=secure
 	echo "bench-dast: starting the $variant build" >&2
-	GBX_TAGS=$tags GBX_TAG=dev${tags:+-$tags} "${compose[@]}" up -d --build --wait >&2
+	if [[ -n $images ]]; then
+		# Compose names the image ${GBX_IMAGE}:${GBX_TAG}; split at the
+		# digest's colon, that is <name>@sha256 and <hex>.
+		ref=${image[$variant]}
+		GBX_IMAGE=${ref%:*} GBX_TAG=${ref##*:} "${compose[@]}" up -d --no-build --pull missing --wait >&2
+	else
+		GBX_TAGS=$tags GBX_TAG=dev${tags:+-$tags} "${compose[@]}" up -d --build --wait >&2
+	fi
 
 	jar=$(mktemp)
 	curl -fsS -c "$jar" -H 'Content-Type: application/json' \
@@ -69,7 +101,7 @@ for variant in vulnerable secure; do
 		http://127.0.0.1:8080/api/v1/tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 	rm -f "$jar"
 
-	cp "$repo/api/openapi.yaml" "$out/zap/openapi.yaml"
+	cp "$tree/api/openapi.yaml" "$out/zap/openapi.yaml"
 	start=$(date +%s.%N)
 	# Exit codes 1 and 2 only report alerts.
 	docker run --rm --network "$network" \
@@ -88,8 +120,13 @@ for variant in vulnerable secure; do
 	rm -f "$out/nuclei/"*.jsonl
 	start=$(date +%s.%N)
 	# Values for the path parameters are the examples of api/openapi.yaml.
+	# Nuclei's OpenAPI input drops an optional parameter that has no value,
+	# so the optional query parameters get one too (q, page, per_page, and
+	# sort, whose example is the attendee list's); X-Signature stays unset,
+	# as a client that does not sign would send it.
 	"${nuclei[@]}" -l /w/openapi.yaml -im openapi -dast \
 		-var org=breakpoint -var eventId=1 -var ticketId=1 -var userId=4 -var name=fuzzing-intro.md \
+		-var q=fuzzing -var page=1 -var per_page=10 -var sort=name \
 		-jsonl -o /w/dast.jsonl >&2
 	"${nuclei[@]}" -u http://app:8080 -jsonl -o /w/default.jsonl >&2
 	nuclei_seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
@@ -98,7 +135,7 @@ for variant in vulnerable secure; do
 	"${compose[@]}" down >&2
 done
 
-commit=$(tar -xOzf "$repo/dist/release/gobreakx-$version-groundtruth.tar.gz" groundtruth.json |
+commit=$(tar -xOzf "$release/gobreakx-$version-groundtruth.tar.gz" groundtruth.json |
 	python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')
 cat >"$out/runs.json" <<EOF
 {
@@ -112,7 +149,7 @@ cat >"$out/runs.json" <<EOF
       "version": "$zap_version",
       "digest": "${zap_image#*@}",
       "image": "$zap_image",
-      "config": "API scan of api/openapi.yaml, default policy, organizer API token",
+      "config": "API scan of api/openapi.yaml, default policy, organizer API token$target",
       "format": "zap-json",
       "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I -z <replacer rule: Authorization: Bearer <token>>",
       "scanRoot": "",
@@ -125,10 +162,10 @@ cat >"$out/runs.json" <<EOF
       "version": "$nuclei_version",
       "digest": "${nuclei_image#*@}",
       "image": "$nuclei_image",
-      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): DAST templates on the OpenAPI operations, default templates on the base URL; organizer API token",
+      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): DAST templates on the OpenAPI operations, default templates on the base URL; organizer API token$target",
       "format": "nuclei-jsonl",
-      "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489] },
-      "command": "nuclei -t <templates> -l openapi.yaml -im openapi -dast -var <path examples> -H <token> -jsonl; nuclei -t <templates> -u http://app:8080 -H <token> -jsonl",
+      "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489], "sqli-error-based": [89], "time-based-sqli": [89] },
+      "command": "nuclei -t <templates> -l openapi.yaml -im openapi -dast -var <path examples and optional query values> -H <token> -jsonl; nuclei -t <templates> -u http://app:8080 -H <token> -jsonl",
       "scanRoot": "",
       "durationSeconds": { "vulnerable": ${nuclei_seconds[vulnerable]}, "secure": ${nuclei_seconds[secure]} },
       "sarif": { "vulnerable": "nuclei-vulnerable.json", "secure": "nuclei-secure.json" }

@@ -35,6 +35,9 @@ Only the maintainer tags a release. The release workflow
 5. After the first release, link the packages `gobreakx` and
    `gobreakx-secure` to the repository and make them public.
 6. Enable private vulnerability reporting ([SECURITY.md](SECURITY.md)).
+7. Environments → `results`, deployable from the branch `main` only, with
+   the maintainer as required reviewer: the results workflow signs and
+   attaches a measurement only after this approval.
 
 The exported trees contain deliberately vulnerable GitHub Actions
 workflows. They are never pushed to a repository with Actions enabled; the
@@ -68,21 +71,34 @@ git push origin v1.0.0
 
 ## The baseline measurement
 
-A measurement always runs on a published version, with the pinned tools:
+A published measurement always measures a published release, in the
+results workflow (`.github/workflows/results.yml`, ADR-0019). Start it from
+`main` with the version:
 
 ```sh
-task export VERSION=1.0.0      # or download and verify the release files into dist/release
-task bench VERSION=1.0.0
-task bench:dast VERSION=1.0.0
-task score VERSION=1.0.0       # bench/out/gobreakx-results-1.0.0-<date>.{json,md}
+gh workflow run results.yml --ref main -f version=v1.0.0
+gh run watch
 ```
 
-Every unclassified finding must be reviewed (the results count the ones
-not covered by `bench/known-noise.yaml`) before the results are published.
-Sign the results file and attach both to the release:
+| Job | What it does |
+|---|---|
+| `measure` | `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports in `reports` |
+| `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, `gh release upload` of the file, its `.sigstore.json` bundle and the `.md` summary; an existing file is never replaced |
+
+Approve `publish` only after reviewing the results: every unclassified
+finding (the results count the ones not covered by
+`bench/known-noise.yaml`) and every conspicuous result of a tool
+(`bench/tool-review.yaml`: a broken run is fixed first, a real result
+gets its reason). Reject it otherwise; nothing is signed or attached.
+
+The same steps run locally for development; their results are never
+published:
 
 ```sh
-task results:sign FILE=bench/out/gobreakx-results-1.0.0-<date>.json
+task results:fetch VERSION=v1.0.0   # or task export VERSION=1.0.0 for the working tree
+task bench VERSION=1.0.0
+task bench:dast VERSION=1.0.0 IMAGES=dist/release/images_1.0.0.txt
+task score VERSION=1.0.0            # bench/out/gobreakx-results-1.0.0-<date>.{json,md}
 ```
 
 ## Verifying a release
@@ -96,6 +112,23 @@ cosign verify ghcr.io/synt0x-lab/gobreakx@sha256:<digest from images_1.0.0.txt> 
   --certificate-identity="https://github.com/synt0x-lab/gobreakx-vulnerable-go-web-app/.github/workflows/release.yml@refs/tags/v1.0.0" \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com
 ```
+
+## Verifying a results file
+
+A results file is signed by the results workflow on `main`, not by the
+release workflow. Check the signature, then that the file belongs to the
+release you have verified above:
+
+```sh
+f=gobreakx-results-1.0.0-<date>.json
+cosign verify-blob --bundle "$f.sigstore.json" \
+  --certificate-identity="https://github.com/synt0x-lab/gobreakx-vulnerable-go-web-app/.github/workflows/results.yml@refs/heads/main" \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com "$f"
+jq -r '.gobreakx | "\(.version) \(.commit)"' "$f"
+tar -xOzf gobreakx-1.0.0-groundtruth.tar.gz groundtruth.json | jq -r '"\(.version) \(.commit)"'
+```
+
+The two lines must be equal.
 
 ## Rehearsing locally
 
@@ -125,3 +158,18 @@ Then check `sha256sum --check SHA256SUMS` and `cosign verify-blob --key
 bin/rehearsal/cosign.pub --insecure-ignore-tlog --bundle
 SHA256SUMS.sigstore.json SHA256SUMS` in `bin/release/assets`, and that a
 changed `SHA256SUMS` fails the check.
+
+The results workflow is rehearsed on a published release: its fetch step
+checks the real keyless signatures, and only the signing of the results
+uses the throw-away key. `BENCH_OUT` keeps the outputs apart from
+`bench/out`.
+
+```sh
+task results:fetch VERSION=v1.0.0
+task bench VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench
+task bench:dast VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench IMAGES=dist/release/images_1.0.0.txt
+task score VERSION=1.0.0 BENCH_OUT=bin/rehearsal/bench
+f=$(ls bin/rehearsal/bench/gobreakx-results-1.0.0-*.json)
+task results:sign FILE="$f" COSIGN_FLAGS="$OFFLINE"
+task results:verify FILE="$f" COSIGN_VERIFY_FLAGS="--key bin/rehearsal/cosign.pub --insecure-ignore-tlog"
+```

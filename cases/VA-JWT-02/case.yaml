@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-JWT-02 source" }
   sink: { marker: "VA-JWT-02 sink" }
 http: { method: GET, path: "/api/v1/me", param: { in: header, name: Authorization } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [JWT-16, JWT-19, JWT-20, OAUTH-38, OAUTH-41], concepts: [jwt, oidc, sso], articles: [] }
 hints:
   vague: "A signature tells you who issued a token, not whom it was for."
   concrete: "Find what happens to a bearer token that is not an API token, and which claims that verifier checks."

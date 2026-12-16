@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-SSRF-02 source" }
   sink: { marker: "VA-SSRF-02 sink" }
 http: { method: POST, path: "/api/v1/orgs/{org}/webhooks", param: { in: body, name: url } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [ssrf], articles: [] }
 hints:
   vague: "The webhook address is checked. When, and how often?"
   concrete: "An internal address is refused when you register it. What happens when a public address answers the delivery with a redirect?"

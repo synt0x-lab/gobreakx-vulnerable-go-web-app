@@ -11,7 +11,7 @@ detectable_by: [iac]
 locations:
   hops: [ { marker: "VA-IAC-01 hop1" }, { marker: "VA-IAC-01 hop2" }, { marker: "VA-IAC-01 hop3" }, { marker: "VA-IAC-01 hop4" } ]
   sink: { marker: "VA-IAC-01 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [secrets], articles: [] }
 hints:
   vague: "An image is a deliverable too."
   concrete: "Read deploy/production/Dockerfile: which user, which base images, and where does the key end up?"

@@ -10,7 +10,7 @@ difficulty: medium
 detectable_by: [secret]
 locations:
   sink: { marker: "VA-SECRET-02 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [secrets], articles: [] }
 hints:
   vague: "Deleting a file does not delete its past."
   concrete: "Look at what the repository's earlier commits contained, not only at the files you have."

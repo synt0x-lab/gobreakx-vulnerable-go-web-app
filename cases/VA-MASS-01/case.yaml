@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-MASS-01 source" }
   sink: { marker: "VA-MASS-01 sink" }
 http: { method: PATCH, path: "/api/v1/me", param: { in: body, name: platformAdmin } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [mass-assignment], articles: [] }
 hints:
   vague: "Your profile has one editable field. Does the server agree?"
   concrete: "Compare the fields that PATCH /api/v1/me accepts with the fields of the administrators' user update."

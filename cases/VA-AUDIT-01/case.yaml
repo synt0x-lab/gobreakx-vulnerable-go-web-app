@@ -11,7 +11,7 @@ detectable_by: [manual]
 locations:
   sink: { marker: "VA-AUDIT-01 sink" }
 http: { method: POST, path: "/api/v1/orgs/{org}/members", param: { in: body, name: role } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [logging], articles: [] }
 hints:
   vague: "Some changes leave a trace. Which ones do not?"
   concrete: "Change a member's role, then look for it in the administrators' audit log."

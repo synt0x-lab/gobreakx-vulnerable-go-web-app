@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-IDOR-01 source" }
   sink: { marker: "VA-IDOR-01 sink" }
 http: { method: GET, path: "/api/v1/tickets/{ticketId}", param: { in: path, name: ticketId } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [idor], articles: [] }
 hints:
   vague: "Your ticket has a number. So do the others."
   concrete: "Compare how the ticket list and the ticket details endpoint decide which tickets you may see."

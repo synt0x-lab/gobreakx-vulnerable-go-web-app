@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-SSRF-01 source" }
   sink: { marker: "VA-SSRF-01 sink" }
 http: { method: POST, path: "/api/v1/orgs/{org}/events/import", param: { in: body, name: url } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [ssrf], articles: [] }
 hints:
   vague: "The server fetches URLs for you. From where does it fetch them?"
   concrete: "Import from an address that only the server can reach, and read the error carefully."

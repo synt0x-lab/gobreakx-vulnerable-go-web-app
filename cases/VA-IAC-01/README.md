@@ -16,10 +16,13 @@ variable of the image.
 - `latest` changes under the build: two builds of the same commit can
   differ, and a compromised or broken upstream release enters production
   unnoticed.
-- The signing key is part of the image configuration. Everyone who can
-  pull the image (a registry, a CI cache, a colleague's laptop) reads it
-  with `docker history` or `docker inspect` and can forge API tokens and
-  entry codes.
+- The application key is part of the image configuration. Everyone who
+  can pull the image (a registry, a CI cache, a colleague's laptop) reads
+  it with `docker history` or `docker inspect`. The key signs the entry
+  codes on the tickets and the preview links of draft events: with it,
+  anyone makes a valid entry code for any ticket and opens the public page
+  of any unpublished event. (API tokens are signed with another key, the
+  one in the source code: VA-SECRET-01.)
 
 ## Where
 

@@ -10,7 +10,7 @@ difficulty: easy
 detectable_by: [sca]
 locations:
   sink: { marker: "VA-DEP-01 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [JWT-08], concepts: [sca, jwt], articles: [] }
 hints:
   vague: "Your own code is not the only code that runs."
   concrete: "Check the versions in go.mod against the Go vulnerability database, and whether the affected functions are called."

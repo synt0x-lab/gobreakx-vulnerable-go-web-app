@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-CORS-01 source" }
   sink: { marker: "VA-CORS-01 sink" }
 http: { method: GET, path: "/api/v1/me", param: { in: header, name: Origin } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [cors, same-origin-policy], articles: [] }
 hints:
   vague: "Which other web sites may read the API's answers?"
   concrete: "Send an API request with an Origin header of a site you control and look at the Access-Control-* response headers."

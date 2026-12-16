@@ -12,7 +12,7 @@ locations:
   hops: [ { marker: "VA-MISC-02 hop1" }, { marker: "VA-MISC-02 hop2" } ]
   sink: { marker: "VA-MISC-02 sink" }
 http: { method: POST, path: "/api/v1/session" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [cookies, session], articles: [] }
 hints:
   vague: "Sign in and look closely at what the server asks the browser to store."
   concrete: "Compare the Set-Cookie header of the sign-in response with what a session cookie should carry."

@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-XSS-02 source" }
   sink: { marker: "VA-XSS-02 sink" }
 http: { method: PUT, path: "/api/v1/me/bio", param: { in: body, name: bio } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [xss], articles: [] }
 hints:
   vague: "React escapes everything, unless you ask it not to."
   concrete: "Find where the web app shows speakers on an event page and how it renders the bio."

@@ -11,7 +11,7 @@ detectable_by: []
 lures: [sca]
 locations:
   sink: { marker: "VA-DEP-02 sink" }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [sca], articles: [] }
 hints:
   vague: "A vulnerable module is not always vulnerable code."
   concrete: "Which package of golang.org/x/oauth2 does the advisory name, and which packages does the program link?"

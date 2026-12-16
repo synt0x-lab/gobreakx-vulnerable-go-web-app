@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-CSRF-01 source" }
   sink: { marker: "VA-CSRF-01 sink" }
 http: { method: GET, path: "/t/{ticketId}/cancel", param: { in: path, name: ticketId } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [csrf, samesite], articles: [] }
 hints:
   vague: "The cross-origin protection only looks at some HTTP methods."
   concrete: "Find the link in the confirmation mail and see what a GET request to it does."

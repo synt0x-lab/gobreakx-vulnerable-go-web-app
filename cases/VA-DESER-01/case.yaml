@@ -13,7 +13,7 @@ locations:
   hops: [ { marker: "VA-DESER-01 hop1" } ]
   sink: { marker: "VA-DESER-01 sink" }
 http: { method: PUT, path: "/api/v1/orgs/{org}/backup", param: { in: body, name: body } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [deserialization], articles: [] }
 hints:
   vague: "Two kinds of backup file share one format."
   concrete: "Which record types can gob decode into Archive.Items, and which of them does the organization restore refuse?"

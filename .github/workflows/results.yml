@@ -1,0 +1,128 @@
+# Measurement of a published release (RELEASING.md, "The baseline
+# measurement"; ADR-0019). The maintainer starts it by hand from main with
+# the version to measure; nobody else can, and nothing starts it on a
+# schedule or an event.
+#
+#   measure  downloads the release files and checks the SHA256SUMS
+#            signature of the release workflow for that tag, pulls the
+#            released images by digest after checking their signatures,
+#            runs every pinned scanner (task bench, task bench:dast) and
+#            scores them (task score). The results and the raw reports are
+#            a workflow artifact; the summary shows the results.
+#   publish  after the maintainer's approval in the environment `results`
+#            (the review of the unclassified findings), signs the results
+#            file (cosign sign-blob, keyless) and attaches it with its
+#            bundle and the Markdown summary to the release.
+#
+# The measured files are the released ones, not a new export, so an older
+# version can be measured again with newer tool pins. The signer identity
+# is this workflow on main: .../.github/workflows/results.yml@refs/heads/main.
+# Third-party actions are pinned by commit SHA, and every job's token has
+# only the permissions it needs.
+name: Results
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published release to measure (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: results-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  TAG: ${{ inputs.version }}
+
+jobs:
+  measure:
+    name: Measure the released files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read # the release files
+    outputs:
+      file: ${{ steps.score.outputs.file }}
+    steps:
+      - name: Started from main with a release version
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "run this workflow from main, not $GITHUB_REF"; exit 1; }
+          [[ $TAG =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "'$TAG' is not vX.Y.Z"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Release files and images, signatures verified
+        run: task results:fetch VERSION="$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GBX_REPO: ${{ github.repository }}
+      - name: Static scanners (SAST, SCA, secrets, IaC, CI)
+        run: task bench VERSION="${TAG#v}"
+      - name: DAST on the released images
+        run: task bench:dast VERSION="${TAG#v}" IMAGES="dist/release/images_${TAG#v}.txt"
+      - name: Score
+        id: score
+        run: |
+          task score VERSION="${TAG#v}"
+          file=$(cd bench/out && ls gobreakx-results-"${TAG#v}"-*.json)
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          cat "bench/out/${file%.json}.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results
+          path: |
+            bench/out/gobreakx-results-*.json
+            bench/out/gobreakx-results-*.md
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            bench/out/static/
+            bench/out/dast/
+          retention-days: 30
+
+  publish:
+    name: Sign and attach the results
+    needs: [measure]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: results
+    permissions:
+      contents: write # attach files to the release
+      id-token: write # keyless signing (Sigstore)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: results
+          path: bin/results
+      - name: Sign the results file (cosign, keyless)
+        run: task results:sign FILE="bin/results/$FILE"
+        env:
+          FILE: ${{ needs.measure.outputs.file }}
+      - name: Verify the signature
+        run: >-
+          task results:verify FILE="bin/results/$FILE"
+          COSIGN_VERIFY_FLAGS="--certificate-identity=$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF
+          --certificate-oidc-issuer=https://token.actions.githubusercontent.com"
+        env:
+          FILE: ${{ needs.measure.outputs.file }}
+      - name: Attach to the release
+        # No --clobber: a published results file is never replaced; a new
+        # measurement on another day has another name.
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
+            "bin/results/$FILE" "bin/results/$FILE.sigstore.json" "bin/results/${FILE%.json}.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ needs.measure.outputs.file }}

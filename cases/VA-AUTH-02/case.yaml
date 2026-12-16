@@ -12,7 +12,7 @@ locations:
   source: { marker: "VA-AUTH-02 source" }
   sink: { marker: "VA-AUTH-02 sink" }
 http: { method: POST, path: "/api/v1/session", param: { in: cookie, name: session } }
-links: { checks: [], concepts: [], articles: [] }
+links: { checks: [], concepts: [session, cookies], articles: [] }
 hints:
   vague: "Watch the session cookie before and after you sign in."
   concrete: "Send a sign-in request with a session cookie of your own choosing and compare it with the cookie you get back."
