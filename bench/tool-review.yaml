@@ -100,3 +100,26 @@
     never requested; and the scan signs in with a bearer token, so no
     response it sees sets the session cookie of VA-MISC-02, although the
     cookie rules ran. The same two limits apply to Nuclei's DAST templates.
+
+- tool: osv-scanner
+  class: sca
+  result: "2 of 2 real cases, 1 false positive (the trap VA-DEP-02)"
+  suspicion: >-
+    The log shows "Failed to run code analysis (govulncheck)": the scan
+    runs without network, so the call analysis cannot download the
+    modules, and without it the unreachable advisory of VA-DEP-02 would be
+    reported for want of reachability information.
+  checked:
+    - >-
+      The same pinned image and command on the released 0.1.1 vulnerable
+      tree, once without network (as in the bench) and once with network,
+      where the call analysis runs without error (2026-12-16). The two
+      SARIF reports list the same eight advisories, CVE-2025-22868
+      (GO-2025-3488, VA-DEP-02) included; they differ only in the order of
+      rows in the remediation text.
+  verdict: not a configuration error
+  reason: >-
+    osv-scanner's SARIF output does not depend on its call analysis: the
+    advisory in the unused package golang.org/x/oauth2/jws is reported
+    either way. The error message is harmless for the measurement; the
+    false positive on the trap is the tool's result.
