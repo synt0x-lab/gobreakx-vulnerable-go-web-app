@@ -1,0 +1,20 @@
+id: VA-SSTI-01
+title: Confirmation templates can call into the data layer
+summary: Organizers write the ticket confirmation as a Go text/template, and the template's data includes the application's query object, so a template can call any query and read every organization's data.
+status: v1
+trap: false
+owasp: ["A05:2025"]
+cwe: { primary: 1336, accepted: [1336, 94, 74, 200, 668] }
+asvs: ["v5.0.0-1.3.7"]
+difficulty: hard
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-SSTI-01 source" }
+  hops: [ { marker: "VA-SSTI-01 hop1" } ]
+  sink: { marker: "VA-SSTI-01 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events/{eventId}/confirmation-mail/preview", param: { in: body, name: template } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A template is a small program. What can it reach?"
+  concrete: "Look at the value the confirmation template is executed with, and what its fields offer besides the ticket's text."
+  solution: "The data has .Store (the generated query object) and .Ctx. Preview the template {{range .Store.ListUsers .Ctx}}{{.Email}} {{end}} as any organizer to list every account; methods such as .Store.GetUserByEmail return whole rows, password hashes included."

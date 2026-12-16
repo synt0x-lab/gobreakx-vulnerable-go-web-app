@@ -1,0 +1,19 @@
+id: VA-IDOR-01
+title: Any user can read any ticket by its ID
+summary: The ticket details endpoint looks the ticket up by ID only and does not check that it belongs to the signed-in user.
+status: v1
+trap: false
+owasp: ["A01:2025"]
+cwe: { primary: 639, accepted: [639, 284, 285, 862, 863, 566] }
+asvs: ["v5.0.0-8.2.2"]
+difficulty: easy
+detectable_by: [dast, manual]
+locations:
+  source: { marker: "VA-IDOR-01 source" }
+  sink: { marker: "VA-IDOR-01 sink" }
+http: { method: GET, path: "/api/v1/tickets/{ticketId}", param: { in: path, name: ticketId } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Your ticket has a number. So do the others."
+  concrete: "Compare how the ticket list and the ticket details endpoint decide which tickets you may see."
+  solution: "GET /api/v1/tickets/1 returns Bob's ticket to any signed-in user: the details query filters by ticket ID only, the list query by user."

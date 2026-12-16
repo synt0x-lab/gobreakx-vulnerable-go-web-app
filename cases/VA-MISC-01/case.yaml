@@ -1,0 +1,19 @@
+id: VA-MISC-01
+title: Runtime profiles and metrics on the public listener
+summary: The pprof and expvar handlers that Go registers on http.DefaultServeMux are mounted on the public server without authentication.
+status: v1
+trap: false
+owasp: ["A02:2025"]
+cwe: { primary: 489, accepted: [489, 215, 200, 497] }
+asvs: ["v5.0.0-13.4.2", "v5.0.0-13.4.5"]
+difficulty: medium
+detectable_by: [sast, dast]
+locations:
+  hops: [ { marker: "VA-MISC-01 hop1" } ]
+  sink: { marker: "VA-MISC-01 sink" }
+http: { method: GET, path: "/debug/" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Go programs often carry tools for their developers. Are any of them reachable?"
+  concrete: "Look at the blank imports in the application package and at what they register, and where."
+  solution: "GET /debug/pprof/ and /debug/vars answer without signing in: the command line, memory statistics, goroutine stacks and CPU profiles of the server are public."

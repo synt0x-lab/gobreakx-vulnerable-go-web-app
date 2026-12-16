@@ -1,0 +1,19 @@
+id: VA-AUTH-02
+title: Session fixation at sign-in
+summary: Sign-in keeps the session ID that the browser already sends, so an attacker who plants a session cookie is signed in as the victim once the victim signs in.
+status: v1
+trap: false
+owasp: ["A07:2025"]
+cwe: { primary: 384, accepted: [384, 287] }
+asvs: ["v5.0.0-7.2.4"]
+difficulty: medium
+detectable_by: [dast, manual]
+locations:
+  source: { marker: "VA-AUTH-02 source" }
+  sink: { marker: "VA-AUTH-02 sink" }
+http: { method: POST, path: "/api/v1/session", param: { in: cookie, name: session } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Watch the session cookie before and after you sign in."
+  concrete: "Send a sign-in request with a session cookie of your own choosing and compare it with the cookie you get back."
+  solution: "Set the cookie session=<16+ characters you chose> in the victim's browser (for example through a sibling subdomain), let them sign in, then use the same cookie yourself: sign-in stored a session under the planted ID."

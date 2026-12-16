@@ -1,0 +1,163 @@
+# Reviewed unclassified findings (MATCH-POLICY.md, rule 4).
+#
+# A finding that hits no case is reviewed by hand. It becomes a new case
+# if it is a real, unintended weakness (credited in the case), or it is
+# listed here with the reason it is not one. gbx-score -noise marks the
+# findings an entry covers; the results show how many are still not
+# reviewed. An entry names a tool, a rule (exact, "prefix*" or
+# "*suffix") and optionally a path prefix; it never hides a finding on a case.
+#
+# Reviewed against gobreakx dev on 2026-12-15.
+
+# SAST
+
+- id: gosec-integer-conversion
+  tool: gosec
+  rule: G115
+  reason: >-
+    Conversions between the integer types of the database layer (sqlc uses
+    uint64 and uint32) and of the API. The values are database IDs,
+    counts and amounts that the handlers range-check or that come from the
+    database itself; none can overflow.
+- id: gosec-sqlc-credential-names
+  tool: gosec
+  rule: G101
+  where: internal/store/queries.sql.go
+  reason: >-
+    Generated SQL text of the password and password-reset queries; G101
+    matches the word "password" in a constant, which holds no credential.
+- id: gosec-partner-simulator-requests
+  tool: gosec
+  rule: G704
+  where: cmd/partnersim/
+  reason: >-
+    The partner simulator of the local environment posts to the webhook URL
+    of its own configuration; no request data chooses the URL.
+- id: codeql-bulk-import-conversion
+  tool: codeql
+  rule: go/incorrect-integer-conversion
+  where: internal/events/bulk.go
+  reason: >-
+    Capacity and price of a CSV import row are parsed and checked against
+    the same limits as the single-event form before the conversion to
+    uint32.
+- id: opengrep-directory-permissions
+  tool: opengrep
+  rule: "*incorrect-default-permission"
+  reason: >-
+    Data directories are created with mode 0750, the rule's own
+    recommendation for directories; it flags any literal mode.
+- id: opengrep-filepath-join
+  tool: opengrep
+  rule: "*use-filepath-join"
+  reason: A portability rule (path.Join on a slash path), not a weakness.
+- id: opengrep-text-template
+  tool: opengrep
+  rule: "*import-text-template"
+  where: internal/events/confirmation.go
+  reason: >-
+    The confirmation e-mail is plain text, rendered with text/template on
+    purpose and returned as a JSON string; no HTML is built from it. The
+    template injection in this file is a case of its own (VA-SSTI-01),
+    located at the template execution.
+- id: semgrep-text-template
+  tool: semgrep
+  rule: "*import-text-template"
+  where: internal/events/confirmation.go
+  reason: Same as opengrep-text-template.
+- id: opengrep-direct-write
+  tool: opengrep
+  rule: "*no-direct-write-to-responsewriter"
+  reason: >-
+    Writes of encoded JSON, of a CSV download (Content-Type text/csv,
+    Content-Disposition attachment) and of the embedded SPA index page; none
+    writes request data into HTML.
+- id: semgrep-direct-write
+  tool: semgrep
+  rule: "*no-direct-write-to-responsewriter"
+  reason: Same as opengrep-direct-write.
+- id: semgrep-dex-demo-hash
+  tool: semgrep
+  rule: "*detected-bcrypt-hash"
+  where: deploy/dex/config.yaml
+  reason: >-
+    The bcrypt hash of the documented demo password of the local identity
+    provider, which only listens inside the Compose environment.
+
+# IaC and CI
+
+- id: hadolint-shell-quoting
+  tool: hadolint
+  rule: SC2016
+  reason: >-
+    A single-quoted node -e script in the application Dockerfile; the
+    expression is meant to be expanded by node, not by the shell.
+- id: checkov-demo-credentials
+  tool: checkov
+  rule: CKV_SECRET_*
+  where: deploy/
+  reason: >-
+    Fixed credentials of the local Compose environment and its demo
+    identity provider (database password, payment sandbox key, password
+    hash). They are documented, only valid inside the environment and are
+    no real secrets.
+- id: checkov-openapi-global-security
+  tool: checkov
+  rule: CKV_OPENAPI_*
+  where: api/openapi.yaml
+  reason: >-
+    The API has public operations (event lists, sign-in), so security is
+    declared per operation rather than globally; array limits are enforced
+    by the handlers.
+- id: semgrep-curl-pipe-shell
+  tool: semgrep
+  rule: "*gha-curl-pipe-shell"
+  where: .github/workflows/lint.yml
+  reason: >-
+    On the location of VA-CI-03, labelled CWE-78. The case is a download
+    run without an integrity check (CWE-494, 829, 353); an OS command
+    injection label does not describe it, so the finding is not counted as
+    a hit.
+
+# DAST
+
+- id: zap-client-errors
+  tool: zap
+  rule: 100000-1
+  reason: >-
+    ZAP reports every 4xx response of its fuzzed requests; rejecting invalid
+    input with 400, 401, 403 and 404 is the expected behaviour.
+- id: zap-server-errors
+  tool: zap
+  rule: 100000-2
+  reason: >-
+    5xx responses to malformed input on endpoints of cases whose symptom is
+    an error (sort and search parameters, bulk import); ZAP labels them
+    CWE-388 without naming the weakness.
+- id: zap-content-type
+  tool: zap
+  rule: "100001"
+  reason: >-
+    The SPA fallback answers unknown paths with the index page (text/html)
+    where ZAP expected an API content type.
+- id: zap-informational
+  tool: zap
+  rule: "1011*"
+  reason: >-
+    Informational alerts that identify the sign-in request and the token
+    response; no weakness.
+- id: nuclei-security-headers
+  tool: nuclei
+  rule: http-missing-security-headers
+  reason: >-
+    Informational: headers such as Permissions-Policy that the application
+    does not send; the security headers that matter (CSP, nosniff, frame
+    ancestors, referrer policy) are set.
+- id: nuclei-kubelet-pprof
+  tool: nuclei
+  rule: CVE-2019-11248
+  where: /debug/
+  reason: >-
+    A Kubelet advisory template that also matches Go's pprof index; on the
+    location of VA-MISC-01 with CWE-862, which the case does not accept.
+    Nuclei's go-pprof-debug template hits the case.

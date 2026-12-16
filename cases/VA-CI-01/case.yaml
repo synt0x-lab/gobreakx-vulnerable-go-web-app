@@ -1,0 +1,18 @@
+id: VA-CI-01
+title: Script injection in the issue triage workflow
+summary: A GitHub Actions workflow puts the issue title into its shell script with an expression, so the title becomes part of the script.
+status: v1
+trap: false
+owasp: ["A03:2025"]
+cwe: { primary: 94, accepted: [94, 77, 78, 95] }
+asvs: []
+difficulty: easy
+detectable_by: [ci, sast]
+locations:
+  hops: [ { marker: "VA-CI-01 hop1" } ]
+  sink: { marker: "VA-CI-01 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Not all code of the project is Go."
+  concrete: "Look at the workflows and at where data from the triggering event ends up."
+  solution: "${{ github.event.issue.title }} is expanded into the run: script before the shell starts, so text in an issue title is treated as shell code."

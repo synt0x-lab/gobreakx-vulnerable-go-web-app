@@ -1,0 +1,17 @@
+id: VA-CI-03
+title: The lint workflow pipes an install script from a branch into a shell
+summary: The lint workflow installs golangci-lint by downloading install.sh from the tool's default branch and piping it straight into sh, without a pinned version or any checksum.
+status: v1
+trap: false
+owasp: ["A03:2025"]
+cwe: { primary: 494, accepted: [494, 829, 353] }
+asvs: ["v5.0.0-15.2.4"]
+difficulty: easy
+detectable_by: [ci, iac]
+locations:
+  sink: { marker: "VA-CI-03 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "What exactly does this build step download today?"
+  concrete: "Find the step that installs a tool and see what is verified before it runs."
+  solution: "curl ... /HEAD/install.sh | sh runs whatever the branch head holds at that moment; a compromised repository, account or CDN response runs arbitrary code in CI with the job's token and the checked-out source."

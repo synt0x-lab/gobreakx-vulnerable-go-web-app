@@ -1,0 +1,18 @@
+id: VA-CI-02
+title: The pull request check runs fork code with a write token
+summary: The pull request workflow is triggered by pull_request_target, which runs in the base repository's context with a token that can write, and it checks out and tests the pull request's own code; its actions are also pinned by moving tags.
+status: v1
+trap: false
+owasp: ["A03:2025"]
+cwe: { primary: 829, accepted: [829, 94, 1395, 494, 1357, 353, 522] }
+asvs: ["v5.0.0-15.2.4"]
+difficulty: medium
+detectable_by: [ci]
+locations:
+  hops: [ { marker: "VA-CI-02 hop1" }, { marker: "VA-CI-02 hop2" } ]
+  sink: { marker: "VA-CI-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Who wrote the code that this workflow runs, and with whose rights?"
+  concrete: "Compare the pull_request and pull_request_target triggers, then look at what is checked out."
+  solution: "A fork opens a pull request whose test (or go.mod, or a replaced tool) runs code; pull_request_target gives that code the base repository's token with pull-requests: write and access to its cache, and the tag-pinned actions can change under the workflow."

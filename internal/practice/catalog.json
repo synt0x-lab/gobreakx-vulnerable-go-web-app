@@ -1,0 +1,562 @@
+[
+  {
+    "id": "VA-AUDIT-01",
+    "title": "Role changes are not recorded in the audit log",
+    "owasp": [
+      "A09:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Some changes leave a trace. Which ones do not?",
+      "concrete": "Change a member's role, then look for it in the administrators' audit log.",
+      "solution": "As the owner, POST /api/v1/orgs/breakpoint/members with {\"email\": \"bob@example.org\", \"role\": \"organizer\"}; GET /api/v1/admin/audit (as ada@example.org) shows no entry for it, unlike token issuance or password resets."
+    },
+    "sinkFile": "internal/orgs/role.go"
+  },
+  {
+    "id": "VA-AUDIT-02",
+    "title": "Credentials in the access log",
+    "owasp": [
+      "A09:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Who else can see the requests you send?",
+      "concrete": "Read the access log middleware and check which parts of a request it writes out.",
+      "solution": "The log line contains r.Header, which holds the Authorization header with the API token and the Cookie header with the session: anyone who can read the logs can act as the users."
+    },
+    "sinkFile": "internal/app/accesslog.go"
+  },
+  {
+    "id": "VA-AUTH-01",
+    "title": "Account enumeration through sign-in messages",
+    "owasp": [
+      "A07:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Sign in wrongly in two different ways and compare the answers.",
+      "concrete": "Try a wrong password for a real address, then any password for an address that cannot exist.",
+      "solution": "An unknown address gets \"no account with this e-mail address\", a known one \"wrong password\": the difference tells which addresses are registered."
+    },
+    "sinkFile": "internal/auth/reject.go"
+  },
+  {
+    "id": "VA-AUTH-02",
+    "title": "Session fixation at sign-in",
+    "owasp": [
+      "A07:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Watch the session cookie before and after you sign in.",
+      "concrete": "Send a sign-in request with a session cookie of your own choosing and compare it with the cookie you get back.",
+      "solution": "Set the cookie session=\u003c16+ characters you chose\u003e in the victim's browser (for example through a sibling subdomain), let them sign in, then use the same cookie yourself: sign-in stored a session under the planted ID."
+    },
+    "sinkFile": "internal/auth/sessionid.go"
+  },
+  {
+    "id": "VA-CI-01",
+    "title": "Script injection in the issue triage workflow",
+    "owasp": [
+      "A03:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Not all code of the project is Go.",
+      "concrete": "Look at the workflows and at where data from the triggering event ends up.",
+      "solution": "${{ github.event.issue.title }} is expanded into the run: script before the shell starts, so text in an issue title is treated as shell code."
+    },
+    "sinkFile": ".github/workflows/triage.yml"
+  },
+  {
+    "id": "VA-CI-02",
+    "title": "The pull request check runs fork code with a write token",
+    "owasp": [
+      "A03:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Who wrote the code that this workflow runs, and with whose rights?",
+      "concrete": "Compare the pull_request and pull_request_target triggers, then look at what is checked out.",
+      "solution": "A fork opens a pull request whose test (or go.mod, or a replaced tool) runs code; pull_request_target gives that code the base repository's token with pull-requests: write and access to its cache, and the tag-pinned actions can change under the workflow."
+    },
+    "sinkFile": ".github/workflows/pr-check.yml"
+  },
+  {
+    "id": "VA-CI-03",
+    "title": "The lint workflow pipes an install script from a branch into a shell",
+    "owasp": [
+      "A03:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "What exactly does this build step download today?",
+      "concrete": "Find the step that installs a tool and see what is verified before it runs.",
+      "solution": "curl ... /HEAD/install.sh | sh runs whatever the branch head holds at that moment; a compromised repository, account or CDN response runs arbitrary code in CI with the job's token and the checked-out source."
+    },
+    "sinkFile": ".github/workflows/lint.yml"
+  },
+  {
+    "id": "VA-CORS-01",
+    "title": "CORS reflects any origin with credentials",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Which other web sites may read the API's answers?",
+      "concrete": "Send an API request with an Origin header of a site you control and look at the Access-Control-* response headers.",
+      "solution": "Any Origin is echoed back with Access-Control-Allow-Credentials: true, so a page on any site can fetch /api/v1/me or /api/v1/tickets with the visitor's cookie and read the answer."
+    },
+    "sinkFile": "internal/app/cors.go"
+  },
+  {
+    "id": "VA-CRYPT-01",
+    "title": "Passwords are stored as unsalted SHA-256",
+    "owasp": [
+      "A04:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "How long would it take to try a billion passwords against a stolen hash?",
+      "concrete": "Look at the stored form of a password and at the function that produces it.",
+      "solution": "HashPassword stores sha256(password) in hex with no salt and no work factor. With a copy of the users table, hash each entry of a password list once with SHA-256 and compare: the demo accounts fall to the first good guess, and accounts with the same password share one hash."
+    },
+    "sinkFile": "internal/auth/passwordhash.go"
+  },
+  {
+    "id": "VA-CRYPT-02",
+    "title": "Predictable password-reset codes",
+    "owasp": [
+      "A04:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "How random is the code in the reset e-mail?",
+      "concrete": "Look at the generator behind the code and at what it is seeded with.",
+      "solution": "The generator is math/rand seeded with time.Now().Unix(): the seconds around the request give only a handful of possible codes."
+    },
+    "sinkFile": "internal/auth/resettoken.go"
+  },
+  {
+    "id": "VA-CRYPT-03",
+    "title": "Webhook deliveries do not verify TLS certificates",
+    "owasp": [
+      "A04:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "An https:// URL is only as good as the check behind it.",
+      "concrete": "Read how the webhook client builds its TLS configuration, and what the default of its setting is.",
+      "solution": "Register an https webhook whose host you can intercept (or point it at a server with a self-signed certificate): the delivery succeeds, because certificate verification is only enabled with GBX_WEBHOOK_VERIFY_TLS=true."
+    },
+    "sinkFile": "internal/webhooks/tls.go"
+  },
+  {
+    "id": "VA-CSRF-01",
+    "title": "A GET link cancels tickets",
+    "owasp": [
+      "A08:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "The cross-origin protection only looks at some HTTP methods.",
+      "concrete": "Find the link in the confirmation mail and see what a GET request to it does.",
+      "solution": "Put \u003ca href=\"http://localhost:8080/t/1/cancel\"\u003e or a redirect on any page: when Bob follows it, the browser sends his SameSite=Lax cookie with the top-level GET, CrossOriginProtection lets safe methods through, and the ticket is cancelled."
+    },
+    "sinkFile": "internal/tickets/cancellink.go"
+  },
+  {
+    "id": "VA-DEP-01",
+    "title": "A jwt release with unbounded header parsing",
+    "owasp": [
+      "A03:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Your own code is not the only code that runs.",
+      "concrete": "Check the versions in go.mod against the Go vulnerability database, and whether the affected functions are called.",
+      "solution": "govulncheck reports GO-2025-3553 in jwt v5.2.1 with a call path from verifyAPIToken to Parser.ParseUnverified; a bearer token made of hundreds of thousands of dots makes each request allocate megabytes before the token is refused."
+    },
+    "sinkFile": "go.mod"
+  },
+  {
+    "id": "VA-DEP-03",
+    "title": "An old go-jose release under the OIDC sign-in",
+    "owasp": [
+      "A03:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "The vulnerable module is not in your import statements.",
+      "concrete": "Look at the indirect requirements of go.mod and at what the OIDC library uses to read tokens.",
+      "solution": "govulncheck reports GO-2026-4945, GO-2026-6810, GO-2026-6812 and GO-2026-6813 in go-jose v4.0.4 with call paths from oidcCallback through oidc.IDTokenVerifier.Verify; a token or key set with deeply nested JSON crashes the parser."
+    },
+    "sinkFile": "go.mod"
+  },
+  {
+    "id": "VA-DESER-01",
+    "title": "An organization backup can carry account records",
+    "owasp": [
+      "A08:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "Two kinds of backup file share one format.",
+      "concrete": "Which record types can gob decode into Archive.Items, and which of them does the organization restore refuse?",
+      "solution": "As carol@example.org, download /api/v1/orgs/gopher-guild/backup, decode it with the backup package, append backup.UserRecord{Email: \"carol@example.org\", PlatformAdmin: true}, encode it and PUT it back: the record's restore method updates her account, and /api/v1/admin/users opens."
+    },
+    "sinkFile": "internal/backup/backup.go"
+  },
+  {
+    "id": "VA-EXC-01",
+    "title": "A broken preview token shows unpublished events",
+    "owasp": [
+      "A10:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "What does the page do when it cannot tell whether you may see it?",
+      "concrete": "Compare the answers for a draft's page without a preview token, with a wrong one and with one that is not even hexadecimal.",
+      "solution": "Open /e/breakpoint/speaker-dinner?preview=zz: decoding the token fails, the error is logged, and visible returns true, so the unpublished event is shown."
+    },
+    "sinkFile": "internal/events/visible.go"
+  },
+  {
+    "id": "VA-EXC-02",
+    "title": "Internal error details in API responses",
+    "owasp": [
+      "A10:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Make the server fail in a way it did not plan for, and read the answer.",
+      "concrete": "The event title has no length check in the application, but the database column has a limit.",
+      "solution": "Create an event with a title longer than 200 characters: the 500 response carries MySQL's message, including the column name."
+    },
+    "sinkFile": "internal/httpx/internal.go"
+  },
+  {
+    "id": "VA-EXC-03",
+    "title": "The CSV event import reads uploads of any size into memory",
+    "owasp": [
+      "A10:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "How big may a CSV file be?",
+      "concrete": "Look at how the bulk import reads the request body before it parses it.",
+      "solution": "POST a body of hundreds of megabytes to /api/v1/orgs/breakpoint/events/bulk as an organizer: io.ReadAll keeps all of it in memory before parsing fails; a few parallel uploads exhaust the container's memory."
+    },
+    "sinkFile": "internal/events/upload.go"
+  },
+  {
+    "id": "VA-IAC-01",
+    "title": "The production image runs as root from moving tags and bakes in the key",
+    "owasp": [
+      "A02:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "An image is a deliverable too.",
+      "concrete": "Read deploy/production/Dockerfile: which user, which base images, and where does the key end up?",
+      "solution": "The runtime stage is golang:latest with no USER, so the server runs as root with a compiler and shell next to it; GBX_KEY comes from a build argument into ENV and docker history or docker inspect shows it to anyone who can pull the image."
+    },
+    "sinkFile": "deploy/production/Dockerfile"
+  },
+  {
+    "id": "VA-IAC-02",
+    "title": "The production Compose file runs the app privileged and exposes the database",
+    "owasp": [
+      "A02:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "A container is only as isolated as you let it be.",
+      "concrete": "Read deploy/production/compose.yaml: what does each service get from the host, and which ports can the internet reach?",
+      "solution": "app has privileged: true, so a code execution in the server controls the host (devices, kernel modules, mounts); mysql publishes 3306 on 0.0.0.0, so the database listens on the host's public address, behind only its password."
+    },
+    "sinkFile": "deploy/production/compose.yaml"
+  },
+  {
+    "id": "VA-IDOR-01",
+    "title": "Any user can read any ticket by its ID",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Your ticket has a number. So do the others.",
+      "concrete": "Compare how the ticket list and the ticket details endpoint decide which tickets you may see.",
+      "solution": "GET /api/v1/tickets/1 returns Bob's ticket to any signed-in user: the details query filters by ticket ID only, the list query by user."
+    },
+    "sinkFile": "internal/tickets/get.go"
+  },
+  {
+    "id": "VA-INTEG-01",
+    "title": "Unsigned payment notifications are accepted",
+    "owasp": [
+      "A08:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Who is allowed to tell the shop that a ticket was paid?",
+      "concrete": "Read how the notification handler treats a request without a signature header.",
+      "solution": "Send {\"ticketId\": \u003cyour pending ticket\u003e, \"status\": \"paid\"} to POST /api/v1/payments/notify without X-Signature: the check returns true for an empty signature and the ticket becomes paid."
+    },
+    "sinkFile": "internal/tickets/signature.go"
+  },
+  {
+    "id": "VA-JWT-02",
+    "title": "SSO ID tokens for any application are accepted as API tokens",
+    "owasp": [
+      "A07:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "A signature tells you who issued a token, not whom it was for.",
+      "concrete": "Find what happens to a bearer token that is not an API token, and which claims that verifier checks.",
+      "solution": "bearerConfig sets SkipClientIDCheck and SkipExpiryCheck: an ID token the provider issued to another application (aud partner-scanner-app), expired a day ago, is accepted for its subject's linked account."
+    },
+    "sinkFile": "internal/auth/bearer.go"
+  },
+  {
+    "id": "VA-LOGIC-01",
+    "title": "Tickets are paid whatever amount was charged",
+    "owasp": [
+      "A06:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Who decides how much a ticket costs at the moment you pay?",
+      "concrete": "Look at the payment link the web app gives you, and at what the notification handler compares before it marks a ticket as paid.",
+      "solution": "Buy a ticket for the paid event, open the Pay now link and change amount=4900 to amount=1 (http://localhost:8090/checkout?ticket=\u003cid\u003e\u0026amount=1), then pay: the provider charges one cent, its signed notification says so, and the shop marks the ticket as paid anyway."
+    },
+    "sinkFile": "internal/tickets/settle.go"
+  },
+  {
+    "id": "VA-MASS-01",
+    "title": "Users can make themselves platform administrators",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Your profile has one editable field. Does the server agree?",
+      "concrete": "Compare the fields that PATCH /api/v1/me accepts with the fields of the administrators' user update.",
+      "solution": "Send PATCH /api/v1/me with {\"name\": \"Bob\", \"platformAdmin\": true}: the handler decodes into the admin update type and applies every field that is set, so the account becomes a platform administrator."
+    },
+    "sinkFile": "internal/auth/updateme.go"
+  },
+  {
+    "id": "VA-MISC-01",
+    "title": "Runtime profiles and metrics on the public listener",
+    "owasp": [
+      "A02:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Go programs often carry tools for their developers. Are any of them reachable?",
+      "concrete": "Look at the blank imports in the application package and at what they register, and where.",
+      "solution": "GET /debug/pprof/ and /debug/vars answer without signing in: the command line, memory statistics, goroutine stacks and CPU profiles of the server are public."
+    },
+    "sinkFile": "internal/app/debug.go"
+  },
+  {
+    "id": "VA-MISC-02",
+    "title": "Session cookie without HttpOnly and Secure",
+    "owasp": [
+      "A02:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Sign in and look closely at what the server asks the browser to store.",
+      "concrete": "Compare the Set-Cookie header of the sign-in response with what a session cookie should carry.",
+      "solution": "The session cookie has neither HttpOnly nor Secure: any script on the page can read document.cookie, and the cookie also travels over unencrypted HTTP."
+    },
+    "sinkFile": "internal/auth/cookie.go"
+  },
+  {
+    "id": "VA-RACE-01",
+    "title": "The last seat can be sold more than once",
+    "owasp": [
+      "A06:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "What happens when many people want the last seat at the same moment?",
+      "concrete": "Read how the order checks the remaining seats and when it records the sale.",
+      "solution": "Send twenty orders for an event with one free seat at the same time: several pass the count check before any of them inserts, and the event ends up with more tickets than seats."
+    },
+    "sinkFile": "internal/tickets/reserve.go"
+  },
+  {
+    "id": "VA-RACE-02",
+    "title": "Limited coupons counted in memory without synchronization",
+    "owasp": [
+      "A06:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "A coupon for three people. What if they all order at once?",
+      "concrete": "Find where the use counter of a limited coupon is checked and where it is increased, and what happens in between.",
+      "solution": "Send twenty orders for event 3 with the coupon SPEAKER-GUEST at the same moment: each reads the counter before any of them increases it, so most of them get a free ticket. go test -race also reports the unsynchronized counter."
+    },
+    "sinkFile": "internal/tickets/redemptions.go"
+  },
+  {
+    "id": "VA-SECRET-01",
+    "title": "API token signing key in the source code",
+    "owasp": [
+      "A04:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Tokens are signed. With what, and where does it come from?",
+      "concrete": "Find the function that returns the API token key, and see whether it depends on the configuration.",
+      "solution": "The key is the constant apiTokenSigningKey. Sign an HS256 JWT with iss=breakpoint-events, aud=breakpoint-events-api, sub=\u003cuser id\u003e (6 is the administrator) and a future exp, and send it as Authorization: Bearer \u003ctoken\u003e."
+    },
+    "sinkFile": "internal/auth/tokenkey.go"
+  },
+  {
+    "id": "VA-SECRET-02",
+    "title": "Production secrets remain in the Git history",
+    "owasp": [
+      "A04:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Deleting a file does not delete its past.",
+      "concrete": "Look at what the repository's earlier commits contained, not only at the files you have.",
+      "solution": "git log --all --stat shows deploy/production/.env added in the first commit and removed in the second; git show HEAD~1:deploy/production/.env prints the signing key, the payment secret and both database passwords."
+    },
+    "sinkFile": "deploy/production/.env"
+  },
+  {
+    "id": "VA-SQLI-01",
+    "title": "SQL injection in the event search",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Search for something with an apostrophe in it.",
+      "concrete": "The search term ends up inside a SQL string literal. What else can the same query read?",
+      "solution": "Send x%' UNION SELECT id, email, password_hash, NOW() FROM users --  (with a trailing space) as the q parameter of GET /api/v1/orgs/breakpoint/events."
+    },
+    "sinkFile": "internal/events/search.go"
+  },
+  {
+    "id": "VA-SQLI-02",
+    "title": "SQL injection through the attendee list's sort parameter",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "Sorting by a column name: what if the name is not a column?",
+      "concrete": "Follow the sort parameter from the attendee handler through attendeeOrder into the repository's query.",
+      "solution": "As an organizer, sort by (CASE WHEN \u003ccondition\u003e THEN -tickets.id ELSE tickets.id END): the list comes back in one order when the condition holds and in the other when it does not, so any subquery (for example on users.email or password_hash) can be read character by character."
+    },
+    "sinkFile": "internal/events/attendees.go"
+  },
+  {
+    "id": "VA-SQLI-03",
+    "title": "Second-order SQL injection through the organization name",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "Data from your own database is input too, if someone put it there.",
+      "concrete": "Follow the organization name from the rename endpoint to the report job, and see how the job builds its query.",
+      "solution": "As an owner, rename the organization to x' AS organizer, email AS title, NOW() AS starts, 0 AS sold FROM users UNION ALL SELECT 'x then request a report: the job formats the name into a string literal of its query, and the CSV lists every user's e-mail address."
+    },
+    "sinkFile": "internal/reports/sales.go"
+  },
+  {
+    "id": "VA-SSRF-01",
+    "title": "Server-side request forgery in the event import",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "The server fetches URLs for you. From where does it fetch them?",
+      "concrete": "Import from an address that only the server can reach, and read the error carefully.",
+      "solution": "Import from an internal address (in the Compose environment, http://mailpit:8025/api/v1/messages): the server fetches it, and the 422 answer's preview shows the start of the internal response."
+    },
+    "sinkFile": "internal/events/fetch.go"
+  },
+  {
+    "id": "VA-SSRF-02",
+    "title": "Webhook deliveries follow redirects into the internal network",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "The webhook address is checked. When, and how often?",
+      "concrete": "An internal address is refused when you register it. What happens when a public address answers the delivery with a redirect?",
+      "solution": "Register a webhook on a server you control that answers every request with 307 Location: http://\u003cinternal service\u003e/...; pay for a ticket (or wait for one): the delivery follows the redirect and POSTs the notification to the internal service. A DNS name whose answer changes after registration works the same way."
+    },
+    "sinkFile": "internal/webhooks/webhooks.go"
+  },
+  {
+    "id": "VA-SSTI-01",
+    "title": "Confirmation templates can call into the data layer",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "hard",
+    "hints": {
+      "vague": "A template is a small program. What can it reach?",
+      "concrete": "Look at the value the confirmation template is executed with, and what its fields offer besides the ticket's text.",
+      "solution": "The data has .Store (the generated query object) and .Ctx. Preview the template {{range .Store.ListUsers .Ctx}}{{.Email}} {{end}} as any organizer to list every account; methods such as .Store.GetUserByEmail return whole rows, password hashes included."
+    },
+    "sinkFile": "internal/events/confirmation.go"
+  },
+  {
+    "id": "VA-TRAV-01",
+    "title": "Path traversal in the slide download",
+    "owasp": [
+      "A01:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "Where on disk does a downloaded slide come from?",
+      "concrete": "A / in the name would be a path separator. How else can you write it in a URL?",
+      "solution": "Request GET /api/v1/orgs/breakpoint/events/1/slides/ with ..%2F repeated until you reach the root, followed by etc%2Fpasswd."
+    },
+    "sinkFile": "internal/slides/download.go"
+  },
+  {
+    "id": "VA-XSS-01",
+    "title": "Stored HTML injection on the public event page",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "medium",
+    "hints": {
+      "vague": "The public event page is built on the server. Where does its content come from?",
+      "concrete": "html/template escapes everything, except values of one particular type. Follow the event description to the template.",
+      "solution": "Put an element such as \u003cimg src=x onerror=...\u003e into the event summary: goldmark is configured to pass raw HTML through, the result is cast to template.HTML, and the element appears unescaped on /e/\u003corg\u003e/\u003cslug\u003e."
+    },
+    "sinkFile": "internal/events/markdown.go"
+  },
+  {
+    "id": "VA-XSS-02",
+    "title": "Stored XSS through the speaker bio in the web app",
+    "owasp": [
+      "A05:2025"
+    ],
+    "difficulty": "easy",
+    "hints": {
+      "vague": "React escapes everything, unless you ask it not to.",
+      "concrete": "Find where the web app shows speakers on an event page and how it renders the bio.",
+      "solution": "As sam@example.org, save the bio \u003cimg src=x onerror=\"alert(document.cookie)\"\u003e under My account, then open the event in the web app (#/events/3): SpeakerBio passes the bio to dangerouslySetInnerHTML and the handler runs."
+    },
+    "sinkFile": "web/src/SpeakerBio.tsx"
+  }
+]

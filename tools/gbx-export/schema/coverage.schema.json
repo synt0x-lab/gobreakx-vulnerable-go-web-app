@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://synt0x.com/schemas/gobreakx/coverage-1.json",
+  "title": "gobreakx coverage table (OWASP category x difficulty x detector class)",
+  "type": "object",
+  "required": ["real", "trapsByOwasp"],
+  "additionalProperties": false,
+  "properties": {
+    "real": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["owasp", "difficulty", "detector", "cases"],
+        "additionalProperties": false,
+        "properties": {
+          "owasp": { "type": "string" },
+          "difficulty": { "enum": ["easy", "medium", "hard"] },
+          "detector": { "enum": ["sast", "dast", "sca", "secret", "iac", "ci", "manual"] },
+          "cases": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "trapsByOwasp": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+  }
+}

@@ -1,0 +1,22 @@
+# Dex, the OpenID Connect provider of the development environment. Browsers
+# reach it at http://localhost:8080/dex through the application.
+issuer: http://localhost:8080/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+oauth2:
+  skipApprovalScreen: true
+staticClients:
+  - id: breakpoint-events
+    name: Breakpoint Events
+    # Development value for the local provider only.
+    secret: local-dex-client
+    redirectURIs: ["http://localhost:8080/auth/oidc/callback"]
+enablePasswordDB: true
+staticPasswords:
+  # Password: breakpoint-demo
+  - email: dana@example.org
+    hash: "$2a$10$OhlP4.BW.lGNOi8IqUVIvONWiL4bhYjMJB3E7epn0VZJ2apqePB/q"
+    username: dana
+    userID: 0b4d6a51-3c1e-4f0e-9a52-8a3f6e2c7d10

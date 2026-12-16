@@ -1,0 +1,40 @@
+# Production image of Breakpoint Events, built by compose.yaml in this
+# directory:
+#
+#   docker compose -f deploy/production/compose.yaml up -d --build
+#
+# Base images are pinned by digest; the image holds no secrets (keys come
+# from the environment at run time) and runs as a non-root user on a
+# distroless base without a shell.
+
+# gbx:VA-IAC-01 hop1
+FROM node:26.13.0-trixie-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072 AS web
+ARG PNPM_VERSION=12.25.1
+RUN npm install --global --ignore-scripts --no-audit --no-fund pnpm@${PNPM_VERSION}
+WORKDIR /src/web
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm run build
+
+# gbx:VA-IAC-01 sink
+FROM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY --from=web /src/internal/web/dist/app/ internal/web/dist/app/
+ENV CGO_ENABLED=0
+RUN go build -trimpath -ldflags "-s -w" -o /out/gobreakx ./cmd/gobreakx && mkdir -m 0700 /out/data
+
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
+COPY --from=build /out/gobreakx /usr/local/bin/gobreakx
+COPY --from=build --chown=65532:65532 /out/data /var/lib/gobreakx
+USER 65532:65532
+# gbx:VA-IAC-01 hop2
+ENV GBX_LISTEN=":8080" GBX_DATA=/var/lib/gobreakx
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["/usr/local/bin/gobreakx", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/gobreakx"]

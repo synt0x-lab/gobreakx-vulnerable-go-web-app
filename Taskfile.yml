@@ -1,0 +1,325 @@
+# Task runner (https://taskfile.dev). Run `task` to list tasks.
+version: "3"
+
+vars:
+  VERSION: '{{.VERSION | default "dev"}}'
+  GOLANGCI_LINT_VERSION: 2.16.0
+  GO_MIN_MINOR: 27
+  DIST: dist
+  BENCH_OUT: bench/out
+  DATE: '{{now | date "2006-01-02"}}'
+  COMPOSE: docker compose -f deploy/compose.dev.yaml
+  TEST_DSN: '{{.TEST_DSN | default "root:gobreakx-root@tcp(127.0.0.1:3316)/"}}'
+  RELEASE_DIR: bin/release
+  ASSETS_DIR: bin/release/assets
+  # cosign v3.1.6 (2026-11-25), run from its pinned module version.
+  COSIGN: go run github.com/sigstore/cosign/v3/cmd/cosign@v3.1.6
+  # syft v1.57.2 (2026-11-16), for the images' CycloneDX SBOMs.
+  SYFT_IMAGE: anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  tools:check:
+    desc: Verify that the required tools are installed in the expected versions
+    silent: true
+    preconditions:
+      - sh: 'v=$(go env GOVERSION); v=${v#go1.}; v=${v%%.*}; [ "$v" -ge {{.GO_MIN_MINOR}} ]'
+        msg: "Go 1.{{.GO_MIN_MINOR}} or newer is required."
+      - sh: '[ "$(golangci-lint version --short 2>/dev/null)" = "{{.GOLANGCI_LINT_VERSION}}" ]'
+        msg: "golangci-lint {{.GOLANGCI_LINT_VERSION}} is required (go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v{{.GOLANGCI_LINT_VERSION}})."
+      - sh: docker compose version
+        msg: "Docker with the compose plugin is required for the database."
+    cmds:
+      - echo "toolchain OK"
+
+  db:up:
+    desc: Start the development MySQL (127.0.0.1:3316)
+    cmds:
+      - "{{.COMPOSE}} up -d --wait mysql"
+
+  db:down:
+    desc: Stop the development MySQL (its data is a tmpfs and is lost)
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  generate:
+    desc: Regenerate the sqlc data-access code and the API server from api/openapi.yaml
+    cmds:
+      - go tool -modfile=tools/go.mod sqlc generate
+      - go tool -modfile=tools/go.mod oapi-codegen -config api/oapi-codegen.yaml -o internal/api/api.gen.go api/openapi.yaml
+
+  env:up:
+    desc: "Build and start the complete environment (TAGS=secure for the secure build, PRACTICE=1 for practice mode, IMAGE=<ref:tag> to pull a released image instead of building); app on http://localhost:8080"
+    vars:
+      FILES: '-f deploy/compose.yaml{{if .PRACTICE}} -f deploy/compose.practice.yaml{{end}}'
+      LOCAL_TAGS: '{{if .PRACTICE}}practice{{else}}{{.TAGS}}{{end}}'
+    cmds:
+      - >-
+        {{if .IMAGE -}}
+        GBX_IMAGE={{splitList ":" .IMAGE | initial | join ":"}} GBX_TAG={{splitList ":" .IMAGE | last}}
+        docker compose {{.FILES}} up -d --no-build --pull always --wait
+        {{- else -}}
+        GBX_TAGS={{.LOCAL_TAGS}} GBX_TAG=dev{{if .LOCAL_TAGS}}-{{.LOCAL_TAGS}}{{end}}
+        docker compose {{.FILES}} up -d --build --wait
+        {{- end}}
+      - "{{if .PRACTICE}}docker compose -f deploy/compose.yaml logs app | grep -A1 'Practice mode' | tail -2 | sed 's/^[^|]*| //'{{end}}"
+
+  env:down:
+    desc: Stop the complete environment (all data is lost)
+    cmds:
+      - docker compose -f deploy/compose.yaml down
+
+  web:build:
+    desc: Install the pinned frontend dependencies and build the SPA into the Go embed directory (TAGS=secure for the secure build)
+    dir: web
+    env:
+      VITE_GBX_SECURE: '{{if eq .TAGS "secure"}}1{{end}}'
+    cmds:
+      - pnpm install --frozen-lockfile
+      - pnpm build
+
+  run:
+    desc: Run the vulnerable build on 127.0.0.1:8080 (TAGS=secure for the secure build, PRACTICE=1 for practice mode at /practice)
+    deps: [db:up]
+    cmds:
+      - "{{if .PRACTICE}}GBX_PRACTICE=1 go run -tags practice ./cmd/gobreakx{{else}}go run -tags '{{.TAGS}}' ./cmd/gobreakx{{end}}"
+
+  lint:
+    desc: Lint the author tree (secure variant) and check formatting and generated code
+    cmds:
+      - golangci-lint run --build-tags secure ./...
+      - golangci-lint run --build-tags practice ./internal/practice/ ./cmd/...
+      - cd tools && golangci-lint run --config ../.golangci.yml ./...
+      - go mod tidy -diff
+      - cd tools && go mod tidy -diff
+      - go tool -modfile=tools/go.mod sqlc diff
+      - go tool -modfile=tools/go.mod oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml | diff -q - internal/api/api.gen.go
+      - task: lint:secrets
+
+  lint:secrets:
+    desc: Scan the working tree for secrets with gitleaks
+    cmds:
+      - go tool -modfile=tools/go.mod gitleaks dir --config .gitleaks.toml --redact --no-banner .
+
+  test:
+    desc: Unit tests of both builds and of the tools
+    cmds:
+      - go test -race ./cmd/... ./internal/...
+      - go test -race -tags secure ./cmd/... ./internal/...
+      - task: test:tools
+
+  test:cases:
+    desc: Exploit tests against both builds; needs the development MySQL
+    deps: [db:up]
+    env:
+      GBX_TEST_DSN: "{{.TEST_DSN}}"
+    cmds:
+      - go test -count=1 -v ./cases/...
+      - go test -count=1 -v -tags secure ./cases/...
+      - go test -count=1 -tags practice -p 1 ./internal/practice/
+
+  test:tools:
+    desc: Test the exporter, the scorer and the bench runner
+    dir: tools
+    cmds:
+      - go vet ./...
+      - go test ./...
+
+  export:
+    desc: Export the vulnerable and secure trees, ground truth and site package
+    cmds:
+      - go run -C tools ./gbx-export -root .. -out ../{{.DIST}} -version {{.VERSION}} -practice ../internal/practice/catalog.json
+      - task: export:verify
+
+  practice:reset:
+    desc: Delete all data of a running practice build and create the demo data again (TOKEN=<reset token printed at start>, URL=http://127.0.0.1:8080)
+    requires:
+      vars: [TOKEN]
+    vars:
+      URL: '{{.URL | default "http://127.0.0.1:8080"}}'
+    cmds:
+      - "curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Practice-Token: {{.TOKEN}}' -d '{}' {{.URL}}/practice/api/reset"
+
+  export:verify:
+    desc: Check that both exported trees are complete, tidy Go modules
+    cmds:
+      - for: [vulnerable, secure]
+        cmd: cd {{.DIST}}/export/{{.ITEM}} && go build ./... && go vet ./... && go mod tidy -diff
+      - cd {{.DIST}}/export/secure && golangci-lint run --config ../../../.golangci.yml ./...
+
+  deps:vulnerable:
+    desc: Regenerate the vulnerable tree's go.mod and go.sum (the SCA cases) after a dependency or import change
+    cmds:
+      - task: export
+        ignore_error: true
+      - tools/vuln-deps.sh
+      - task: export
+
+  export:determinism:
+    desc: Export twice and require byte-identical release files
+    cmds:
+      - rm -rf {{.DIST}}/det-a {{.DIST}}/det-b
+      - go run -C tools ./gbx-export -root .. -out ../{{.DIST}}/det-a -version {{.VERSION}}
+      - go run -C tools ./gbx-export -root .. -out ../{{.DIST}}/det-b -version {{.VERSION}}
+      - for: [vulnerable-src, vulnerable-src.git, secure-src, groundtruth, site]
+        cmd: cmp {{.DIST}}/det-a/release/gobreakx-{{.VERSION}}-{{.ITEM}}.tar.gz {{.DIST}}/det-b/release/gobreakx-{{.VERSION}}-{{.ITEM}}.tar.gz
+      - rm -rf {{.DIST}}/det-a {{.DIST}}/det-b
+      - echo "export is deterministic"
+
+  bench:
+    desc: Run every pinned static scanner (SAST, SCA, secrets, IaC, CI) on the released source tarballs
+    cmds:
+      - go run -C tools ./gbx-bench -repo .. -release ../{{.DIST}}/release -version {{.VERSION}} -out ../{{.BENCH_OUT}}/static -tools all
+
+  bench:sast:
+    desc: Run gosec and Opengrep only (the quick CI measurement)
+    cmds:
+      - go run -C tools ./gbx-bench -repo .. -release ../{{.DIST}}/release -version {{.VERSION}} -out ../{{.BENCH_OUT}}/static -tools gosec,opengrep
+
+  bench:dast:
+    desc: Run the pinned ZAP API scan and Nuclei against both builds in the Compose environment (stops it afterwards)
+    cmds:
+      - tools/bench-dast.sh {{.VERSION}} {{.BENCH_OUT}}/dast
+
+  score:dast:
+    desc: Score the last DAST run against the ground truth
+    cmds:
+      - >-
+        go run -C tools ./gbx-score
+        -gt ../{{.DIST}}/release/gobreakx-{{.VERSION}}-groundtruth.tar.gz
+        -runs ../{{.BENCH_OUT}}/dast/runs.json
+        -out ../{{.BENCH_OUT}}/dast/gobreakx-dast-results-{{.VERSION}}-{{.DATE}}.json
+        -md ../{{.BENCH_OUT}}/dast/gobreakx-dast-results-{{.VERSION}}-{{.DATE}}.md
+
+  score:
+    desc: Score the last static run, and the last DAST run if there is one, into one results file
+    vars:
+      DAST_RUNS:
+        sh: test -f {{.BENCH_OUT}}/dast/runs.json && echo ",../{{.BENCH_OUT}}/dast/runs.json" || true
+    cmds:
+      - >-
+        go run -C tools ./gbx-score
+        -gt ../{{.DIST}}/release/gobreakx-{{.VERSION}}-groundtruth.tar.gz
+        -runs ../{{.BENCH_OUT}}/static/runs.json{{.DAST_RUNS}}
+        -noise ../bench/known-noise.yaml
+        -out ../{{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.json
+        -md ../{{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.md
+      - cat {{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.md
+
+  # Release (RELEASING.md). The release workflow runs these tasks for a
+  # pushed tag; the maintainer can rehearse them against a throw-away
+  # registry with a throw-away cosign key. Linux only (sha256sum).
+
+  release:notes:
+    desc: Check a release tag and write its notes from CHANGELOG.md to bin/release/notes.md (VERSION=vX.Y.Z[-rc.N])
+    requires: { vars: [VERSION] }
+    cmds:
+      - mkdir -p {{.RELEASE_DIR}}
+      - tools/release-notes.sh {{.VERSION}} > {{.RELEASE_DIR}}/notes.md
+
+  release:assets:
+    desc: Export the release files of a tag into bin/release/assets and check them (VERSION, REVISION)
+    requires: { vars: [VERSION, REVISION] }
+    vars:
+      TAG: '{{trimPrefix "v" .VERSION}}'
+    cmds:
+      - task: release:notes
+      - rm -rf {{.RELEASE_DIR}}/export {{.ASSETS_DIR}}
+      - mkdir -p {{.ASSETS_DIR}}
+      - go run -C tools ./gbx-export -root .. -out ../{{.RELEASE_DIR}}/export -version {{.TAG}}
+      # The ground truth names the tagged commit.
+      - >-
+        commit=$(tar -xOzf {{.RELEASE_DIR}}/export/release/gobreakx-{{.TAG}}-groundtruth.tar.gz groundtruth.json
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])') &&
+        test "$commit" = "{{.REVISION}}" || { echo "the export is from commit $commit, not {{.REVISION}}"; exit 1; }
+      - cp {{.RELEASE_DIR}}/export/release/*.tar.gz {{.ASSETS_DIR}}/
+
+  release:images:
+    desc: Build and push the vulnerable (practice compiled in, off by default) and the secure image (VERSION, REVISION, REGISTRY); writes bin/release/images.txt
+    requires: { vars: [VERSION, REVISION, REGISTRY] }
+    vars:
+      TAG: '{{trimPrefix "v" .VERSION}}'
+    cmds:
+      - task: release:notes
+      - mkdir -p {{.RELEASE_DIR}}
+      - rm -f {{.RELEASE_DIR}}/images.txt
+      - for: [gobreakx, gobreakx-secure]
+        task: release:image
+        vars:
+          NAME: "{{.ITEM}}"
+          REF: "{{.REGISTRY}}/{{.ITEM}}:{{.TAG}}"
+          TAGS: '{{if eq .ITEM "gobreakx"}}practice{{else}}secure{{end}}'
+          VERSION: "{{.VERSION}}"
+          REVISION: "{{.REVISION}}"
+      - cat {{.RELEASE_DIR}}/images.txt
+
+  release:image:
+    internal: true
+    cmds:
+      - docker build --pull --build-arg TAGS={{.TAGS}} --build-arg VERSION={{.VERSION}} --build-arg REVISION={{.REVISION}} -t {{.REF}} .
+      # The labels name the tag and the commit.
+      - >-
+        labels=$(docker inspect --format '{{"{{"}}index .Config.Labels "org.opencontainers.image.version"{{"}}"}} {{"{{"}}index .Config.Labels "org.opencontainers.image.revision"{{"}}"}}' {{.REF}}) &&
+        test "$labels" = "{{.VERSION}} {{.REVISION}}" || { echo "{{.REF}} has the labels '$labels'"; exit 1; }
+      - docker push {{.REF}}
+      # The digest the registry stores; everything after this refers to it.
+      - >-
+        digest=$(docker inspect --format '{{"{{"}}range .RepoDigests{{"}}"}}{{"{{"}}println .{{"}}"}}{{"{{"}}end{{"}}"}}' {{.REF}}
+        | grep -F "{{splitList ":" .REF | initial | join ":"}}@sha256:" | head -n 1) &&
+        test -n "$digest" &&
+        echo "{{.NAME}} $digest" >> {{.RELEASE_DIR}}/images.txt
+
+  release:sboms:
+    desc: Write CycloneDX SBOMs of the release images into bin/release/assets (VERSION; after release:images)
+    requires: { vars: [VERSION] }
+    vars:
+      TAG: '{{trimPrefix "v" .VERSION}}'
+    cmds:
+      - mkdir -p {{.ASSETS_DIR}} {{.RELEASE_DIR}}/sbom
+      - >-
+        while read -r name ref; do
+        docker save -o {{.RELEASE_DIR}}/sbom/$name.tar "$ref" &&
+        docker run --rm --network none --user "$(id -u):$(id -g)" --tmpfs /tmp:mode=1777 -e HOME=/tmp -e SYFT_CHECK_FOR_APP_UPDATE=false -v "$PWD/{{.RELEASE_DIR}}/sbom:/w" {{.SYFT_IMAGE}}
+        docker-archive:/w/$name.tar -o cyclonedx-json=/w/$name.cdx.json -q &&
+        cp {{.RELEASE_DIR}}/sbom/$name.cdx.json {{.ASSETS_DIR}}/${name}_{{.TAG}}.cdx.json &&
+        rm {{.RELEASE_DIR}}/sbom/$name.tar || exit 1;
+        done < {{.RELEASE_DIR}}/images.txt
+      - cp {{.RELEASE_DIR}}/images.txt {{.ASSETS_DIR}}/images_{{.TAG}}.txt
+
+  release:sign:
+    desc: Sign the pushed images by digest and attest their SBOMs (COSIGN_FLAGS, e.g. --key for a test registry; keyless in CI)
+    cmds:
+      - >-
+        while read -r name ref; do
+        {{.COSIGN}} sign --yes {{.COSIGN_FLAGS}} "$ref" &&
+        {{.COSIGN}} attest --yes {{.COSIGN_FLAGS}} --type cyclonedx --predicate "{{.RELEASE_DIR}}/sbom/$name.cdx.json" "$ref" || exit 1;
+        done < {{.RELEASE_DIR}}/images.txt
+
+  release:verify:
+    desc: Verify the signatures and SBOM attestations of the pushed images (COSIGN_VERIFY_FLAGS, e.g. --key or the keyless identity)
+    requires: { vars: [COSIGN_VERIFY_FLAGS] }
+    cmds:
+      - >-
+        while read -r name ref; do
+        {{.COSIGN}} verify {{.COSIGN_VERIFY_FLAGS}} "$ref" > /dev/null &&
+        {{.COSIGN}} verify-attestation {{.COSIGN_VERIFY_FLAGS}} --type cyclonedx "$ref" > /dev/null &&
+        echo "$ref: signature and SBOM attestation verified" || exit 1;
+        done < {{.RELEASE_DIR}}/images.txt
+
+  release:checksums:
+    desc: Write SHA256SUMS of every release file and sign it (COSIGN_FLAGS; the bundle is SHA256SUMS.sigstore.json)
+    dir: "{{.ASSETS_DIR}}"
+    cmds:
+      - rm -f SHA256SUMS SHA256SUMS.sigstore.json
+      - sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS SHA256SUMS
+      - "{{.COSIGN}} sign-blob --yes {{.COSIGN_FLAGS}} --bundle SHA256SUMS.sigstore.json SHA256SUMS"
+
+  results:sign:
+    desc: Sign a measurement results file for the site (FILE; COSIGN_FLAGS); writes FILE.sigstore.json
+    requires: { vars: [FILE] }
+    cmds:
+      - "{{.COSIGN}} sign-blob --yes {{.COSIGN_FLAGS}} --bundle {{.FILE}}.sigstore.json {{.FILE}}"

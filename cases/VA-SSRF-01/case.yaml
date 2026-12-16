@@ -1,0 +1,19 @@
+id: VA-SSRF-01
+title: Server-side request forgery in the event import
+summary: Importing an event from a URL fetches any address, including internal services, and shows the beginning of the answer when it is not an event description.
+status: v1
+trap: false
+owasp: ["A01:2025"]
+cwe: { primary: 918, accepted: [918] }
+asvs: ["v5.0.0-1.3.6"]
+difficulty: easy
+detectable_by: [sast, dast]
+locations:
+  source: { marker: "VA-SSRF-01 source" }
+  sink: { marker: "VA-SSRF-01 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events/import", param: { in: body, name: url } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "The server fetches URLs for you. From where does it fetch them?"
+  concrete: "Import from an address that only the server can reach, and read the error carefully."
+  solution: "Import from an internal address (in the Compose environment, http://mailpit:8025/api/v1/messages): the server fetches it, and the 422 answer's preview shows the start of the internal response."

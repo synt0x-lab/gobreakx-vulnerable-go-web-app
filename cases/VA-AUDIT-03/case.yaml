@@ -1,0 +1,19 @@
+id: VA-AUDIT-03
+title: The whole user record is passed to the sign-in log (trap)
+summary: The sign-in log record receives the user row with its password hash and e-mail address, which looks like logging credentials; the row is converted to a type whose slog.LogValuer writes only the ID and two flags.
+status: v1
+trap: true
+owasp: ["A09:2025"]
+cwe: { primary: 532, accepted: [532, 359, 200] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast]
+locations:
+  sink: { marker: "VA-AUDIT-03 sink" }
+http: { method: POST, path: "/api/v1/session", param: { in: body, name: email } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "What does the logger actually write when it is given a struct?"
+  concrete: "Find the type of the value logged after a successful sign-in and look at its methods."
+  solution: "Sign in and read the log: the record has the account's ID, platformAdmin and sso only. account implements slog.LogValuer, and slog calls LogValue before any handler sees the value."

@@ -1,0 +1,10 @@
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!web/
+!LICENSE
+!NOTICE
+web/node_modules
+internal/web/dist/app

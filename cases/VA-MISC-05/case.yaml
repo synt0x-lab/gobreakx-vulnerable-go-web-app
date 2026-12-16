@@ -1,0 +1,18 @@
+id: VA-MISC-05
+title: Runtime profiles on a separate loopback listener (trap)
+summary: The application registers the net/http/pprof handlers, which scanners report as an exposed debug endpoint; but they live on a mux of their own, served only on a separate listener that must be a loopback address, and every request needs a platform administrator.
+status: v1
+trap: true
+owasp: ["A02:2025"]
+cwe: { primary: 489, accepted: [489, 215, 200] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast, dast]
+locations:
+  sink: { marker: "VA-MISC-05 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Not every listener of a server faces the network."
+  concrete: "Follow the profiling handlers to the server that serves them and to the check on its address."
+  solution: "opsHandler is served only by the GBX_OPS_LISTEN server, whose address must be loopback even with -allow-remote, and it is wrapped in the Admin policy: anonymous requests get 401, other users 403."

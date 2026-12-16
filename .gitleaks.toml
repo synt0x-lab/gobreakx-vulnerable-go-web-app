@@ -1,0 +1,40 @@
+# gitleaks configuration: default ruleset, plus path exclusions for
+# generated and third-party content. Deliberately fake secrets of cases are
+# allow-listed here one by one, by path and value; never allow-list a real
+# secret — rotate it. This file is not part of the exported scan trees, so
+# scanners see the fake secrets there.
+title = "gobreakx gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Third-party, generated and build output"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)dist/''',
+  '''(^|/)bin/''',
+  '''(^|/)bench/out/''',
+  '''(^|/)\.tools/''',
+  '''(^|/)\.git/''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''(^|/)go(\.vuln)?\.sum$''',
+]
+
+[[allowlists]]
+description = "Fake key of a case: generated for this repository, used nowhere"
+condition = "AND"
+paths = ['''^(internal/auth/tokenkey_vuln\.go|cases/VA-SECRET-01/exploit_test\.go)$''']
+regexes = ['''PJRO0WkVovTqRbXx3t8kXKBac6onSLfWyMdXgKl4Yjg''']
+
+[[allowlists]]
+description = "Made-up key of a test fixture that nothing uses at run time (a case of its own)"
+condition = "AND"
+paths = ['''^(internal/auth/testdata/other-installation\.env)$''']
+regexes = ['''nkvXCNQG_le2tMohthr2wQfgK2wNeTWnR2VPJO4TS4M''']
+
+[[allowlists]]
+description = "Made-up production settings of a case: the file exists only in a generated Git history"
+condition = "AND"
+paths = ['''^cases/VA-SECRET-02/production\.env$''']
+regexes = ['''(bsJYayScq2hNJE0Ipk3YcSuE9rzy41rBxGu8t3sF|breakpoint-events-production-signing-key-2026|Tq7-Mezzanine-Harbor-2026|Root-Lantern-Quarry-2026)''']

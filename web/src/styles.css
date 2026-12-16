@@ -1,0 +1,35 @@
+:root { font-family: system-ui, sans-serif; color: #1d1d1f; background: #f6f6f4; }
+body { margin: 0; }
+.page { max-width: 60rem; margin: 0 auto; padding: 1.5rem; }
+header { display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap; border-bottom: 1px solid #ddd; padding-bottom: 0.75rem; }
+header .title { font-size: 1.4rem; font-weight: 700; color: inherit; text-decoration: none; }
+header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+a { color: #0b57d0; }
+.user { margin-left: auto; }
+footer { margin-top: 3rem; color: #8a8f99; font-size: 0.85rem; }
+.card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.narrow { max-width: 26rem; }
+form label { display: block; margin: 0.5rem 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.25rem 1rem; align-items: end; }
+.grid .wide { grid-column: 1 / -1; }
+.grid textarea { width: 100%; box-sizing: border-box; }
+.row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
+.row input[type="url"] { flex: 1; min-width: 16rem; }
+.search { display: flex; gap: 0.5rem; margin: 1rem 0; }
+.search input { flex: 1; }
+input, button, textarea { font: inherit; padding: 0.35rem 0.6rem; }
+.events { list-style: none; padding: 0; }
+.events li { padding: 0.5rem 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.events li:not(.card) { border-bottom: 1px solid #e5e5e5; }
+.event-title { font-weight: 600; }
+.link { background: none; border: 0; padding: 0; color: #0b57d0; cursor: pointer; text-align: left; font-weight: 600; }
+.meta { color: #6b6b6b; font-size: 0.9rem; }
+.error { color: #b3261e; }
+.note { color: #1e6b35; }
+.code { display: inline-block; font-family: ui-monospace, monospace; background: #f0f0ec; padding: 0.25rem 0.5rem; border-radius: 4px; word-break: break-all; }
+.preview { background: #f0f0ec; padding: 0.5rem; white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+table { border-collapse: collapse; width: 100%; }
+td, th { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+.bio { white-space: pre-line; margin: 0.25rem 0 0.75rem; }
+.speaker { margin-top: 0.5rem; }
+button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; }

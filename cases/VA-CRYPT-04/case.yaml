@@ -1,0 +1,20 @@
+id: VA-CRYPT-04
+title: MD5 as an HTTP cache validator (trap)
+summary: The public event list uses MD5 to compute its ETag; MD5 is broken for security uses, but a cache validator needs no collision resistance.
+status: v1
+trap: true
+owasp: ["A04:2025"]
+cwe: { primary: 327, accepted: [327, 328, 916] }
+asvs: ["v5.0.0-11.4.1"]
+difficulty: easy
+detectable_by: []
+lures: [sast]
+locations:
+  hops: [ { marker: "VA-CRYPT-04 hop1" } ]
+  sink: { marker: "VA-CRYPT-04 sink" }
+http: { method: GET, path: "/api/v1/events" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Not every hash is a security control."
+  concrete: "Ask what an attacker would gain from a second response body with the same MD5 sum."
+  solution: "Nothing: the ETag is computed over a body everyone can read and only decides whether the client's cached copy is current. There is no secret, signature or integrity decision behind it."

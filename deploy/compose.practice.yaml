@@ -1,0 +1,9 @@
+# Practice mode for the Compose environment (author tree only, not
+# exported). Used by `task env:up PRACTICE=1`, which also builds the image
+# with GBX_TAGS=practice; the services share one image, so the tag is set
+# for the build, not per service.
+services:
+  app:
+    environment:
+      GBX_PRACTICE: "1"
+      GBX_PRACTICE_TOKEN: ${GBX_PRACTICE_TOKEN:-}

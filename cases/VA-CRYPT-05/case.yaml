@@ -1,0 +1,18 @@
+id: VA-CRYPT-05
+title: Ticket references from math/rand (trap)
+summary: Ticket references such as BP-7K3QXW come from math/rand/v2, which is not a cryptographic generator; but the reference is only a printed label, and nothing accepts it as an entry code or a lookup key.
+status: v1
+trap: true
+owasp: ["A04:2025"]
+cwe: { primary: 338, accepted: [338, 330] }
+asvs: []
+difficulty: easy
+detectable_by: []
+lures: [sast]
+locations:
+  sink: { marker: "VA-CRYPT-05 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A random value is only a problem if something trusts it."
+  concrete: "Follow where the ticket reference goes after it is generated, and which inputs accept it."
+  solution: "The reference is shown on the ticket and in lists. Check-in needs the signed entry code, and ticket lookups take the numeric ID with an owner check; a known reference opens nothing."

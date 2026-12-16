@@ -1,0 +1,11 @@
+# The Git history of the vulnerable tree (export.yaml history): the
+# production environment file was committed with the deployment example
+# and removed in the next commit, which holds the exported tree.
+commits:
+  - message: Add a production deployment example
+    date: 2026-05-04T09:12:00Z
+    add:
+      deploy/production/.env: production.env
+final:
+  message: Stop tracking the production environment file
+  date: 2026-05-04T09:41:00Z

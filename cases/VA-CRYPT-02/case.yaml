@@ -1,0 +1,19 @@
+id: VA-CRYPT-02
+title: Predictable password-reset codes
+summary: Password-reset codes come from math/rand seeded with the current Unix time in seconds, so the code can be computed from the time of the request.
+status: v1
+trap: false
+owasp: ["A04:2025"]
+cwe: { primary: 338, accepted: [338, 330, 331, 335, 337, 340] }
+asvs: ["v5.0.0-11.5.1"]
+difficulty: easy
+detectable_by: [sast, manual]
+locations:
+  hops: [ { marker: "VA-CRYPT-02 hop1" } ]
+  sink: { marker: "VA-CRYPT-02 sink" }
+http: { method: POST, path: "/api/v1/password-reset/confirm", param: { in: body, name: token } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "How random is the code in the reset e-mail?"
+  concrete: "Look at the generator behind the code and at what it is seeded with."
+  solution: "The generator is math/rand seeded with time.Now().Unix(): the seconds around the request give only a handful of possible codes."

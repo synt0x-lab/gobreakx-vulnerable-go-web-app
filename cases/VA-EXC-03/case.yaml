@@ -1,0 +1,18 @@
+id: VA-EXC-03
+title: The CSV event import reads uploads of any size into memory
+summary: The bulk import reads the whole request body with io.ReadAll and no size limit, so a few large uploads exhaust the server's memory.
+status: v1
+trap: false
+owasp: ["A10:2025"]
+cwe: { primary: 770, accepted: [770, 400, 789, 1284] }
+asvs: ["v5.0.0-5.2.1", "v5.0.0-15.2.2"]
+difficulty: easy
+detectable_by: [sast]
+locations:
+  sink: { marker: "VA-EXC-03 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events/bulk", param: { in: body, name: body } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "How big may a CSV file be?"
+  concrete: "Look at how the bulk import reads the request body before it parses it."
+  solution: "POST a body of hundreds of megabytes to /api/v1/orgs/breakpoint/events/bulk as an organizer: io.ReadAll keeps all of it in memory before parsing fails; a few parallel uploads exhaust the container's memory."

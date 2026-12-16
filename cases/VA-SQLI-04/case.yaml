@@ -1,0 +1,19 @@
+id: VA-SQLI-04
+title: ORDER BY built with fmt.Sprintf from an allowlist (trap)
+summary: The public event list puts its ORDER BY clause into the query with fmt.Sprintf, which looks like SQL injection, but the clause always comes from a fixed map and unknown sort names are refused.
+status: v1
+trap: true
+owasp: ["A05:2025"]
+cwe: { primary: 89, accepted: [89, 943] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast, dast]
+locations:
+  sink: { marker: "VA-SQLI-04 sink" }
+http: { method: GET, path: "/api/v1/events", param: { in: query, name: sort } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A format string in a query is a smell, not a proof."
+  concrete: "Find every value that can reach the %s of the public events query."
+  solution: "Only the three values of publicOrder can: any other sort parameter gets 400 before the query is built. A subquery in sort is refused."

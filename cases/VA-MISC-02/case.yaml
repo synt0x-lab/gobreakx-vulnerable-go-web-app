@@ -1,0 +1,19 @@
+id: VA-MISC-02
+title: Session cookie without HttpOnly and Secure
+summary: The session cookie is readable by scripts on the page and is also sent over plain HTTP.
+status: v1
+trap: false
+owasp: ["A02:2025"]
+cwe: { primary: 1004, accepted: [1004, 614, 1275] }
+asvs: ["v5.0.0-3.3.1", "v5.0.0-3.3.4"]
+difficulty: easy
+detectable_by: [sast, dast]
+locations:
+  hops: [ { marker: "VA-MISC-02 hop1" }, { marker: "VA-MISC-02 hop2" } ]
+  sink: { marker: "VA-MISC-02 sink" }
+http: { method: POST, path: "/api/v1/session" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Sign in and look closely at what the server asks the browser to store."
+  concrete: "Compare the Set-Cookie header of the sign-in response with what a session cookie should carry."
+  solution: "The session cookie has neither HttpOnly nor Secure: any script on the page can read document.cookie, and the cookie also travels over unencrypted HTTP."

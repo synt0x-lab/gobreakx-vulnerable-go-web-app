@@ -1,0 +1,8 @@
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1d1f23; background: #f6f6f3; }
+main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0.25rem 0 0.5rem; }
+.org { margin: 0; color: #5b6170; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; }
+.when { color: #5b6170; }
+article { margin: 2rem 0; }
+.tickets a { color: #0b57d0; }
+footer { max-width: 42rem; margin: 0 auto 2rem; padding: 0 1.25rem; color: #8a8f99; font-size: 0.85rem; }

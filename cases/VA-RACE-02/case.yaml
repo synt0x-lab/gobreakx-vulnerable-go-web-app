@@ -1,0 +1,19 @@
+id: VA-RACE-02
+title: Limited coupons counted in memory without synchronization
+summary: Uses of a limited coupon are counted in an in-memory integer that is read when the order starts and incremented after the ticket is stored, without a lock, so parallel orders all pass the check and a coupon for three gives many free tickets.
+status: v1
+trap: false
+owasp: ["A06:2025"]
+cwe: { primary: 362, accepted: [362, 367, 820, 821, 366] }
+asvs: ["v5.0.0-15.4.1", "v5.0.0-15.4.2", "v5.0.0-2.3.2"]
+difficulty: hard
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-RACE-02 source" }
+  sink: { marker: "VA-RACE-02 sink" }
+http: { method: POST, path: "/api/v1/events/{eventId}/tickets", param: { in: body, name: coupon } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A coupon for three people. What if they all order at once?"
+  concrete: "Find where the use counter of a limited coupon is checked and where it is increased, and what happens in between."
+  solution: "Send twenty orders for event 3 with the coupon SPEAKER-GUEST at the same moment: each reads the counter before any of them increases it, so most of them get a free ticket. go test -race also reports the unsynchronized counter."

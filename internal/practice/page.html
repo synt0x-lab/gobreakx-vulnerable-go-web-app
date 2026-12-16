@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice · Breakpoint Events</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d2330; --muted: #5d6677; --bg: #f6f7f9; --card: #fff; --line: #dde1e8; --accent: #2f5bd3; --ok: #1d7a45; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e6e9ef; --muted: #9aa3b2; --bg: #12151b; --card: #1b1f27; --line: #2c3240; --accent: #7d9cf0; --ok: #5cc28a; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+  header, main { max-width: 960px; margin: 0 auto; padding: 1rem 1.25rem; }
+  header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; color: var(--muted); font-weight: 600; }
+  .progress { color: var(--muted); }
+  .tools { display: flex; gap: .5rem; flex-wrap: wrap; }
+  button { font: inherit; padding: .3rem .7rem; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.danger { color: #c0392b; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: .4rem 0; }
+  summary { padding: .6rem .9rem; cursor: pointer; display: flex; gap: .75rem; align-items: baseline; }
+  summary .title { flex: 1; }
+  .badge { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  .solved .state { color: var(--ok); font-weight: 600; }
+  .body { padding: 0 .9rem .9rem; }
+  .hint { margin: .4rem 0; padding: .5rem .7rem; border-left: 3px solid var(--accent); background: var(--bg); }
+  form { display: flex; gap: .5rem; margin-top: .6rem; }
+  input { flex: 1; font: inherit; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+  .note { color: var(--muted); font-size: .9rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Practice</h1>
+  <span class="progress" id="progress"></span>
+  <div class="tools">
+    <button id="export">Export progress</button>
+    <button id="import">Import progress</button>
+    <button id="reset" class="danger">Reset data</button>
+    <input type="file" id="file" accept="application/json" hidden>
+  </div>
+</header>
+<main>
+  <p class="note">Exploit the application at <a href="/">/</a>: a case turns solved when the application's answer or state shows that the exploit worked. Cases that are found by reading the source (dependencies, workflows, deployment files, cryptography) are solved by naming the file with the flaw. Hints open one level at a time. Progress stays in this browser and in the running server; nothing leaves your machine.</p>
+  <div id="cases"></div>
+</main>
+<script>
+"use strict";
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("practice." + k)) ?? d; } catch { return d; } },
+  set(k, v) { localStorage.setItem("practice." + k, JSON.stringify(v)); },
+};
+const categories = {
+  "A01:2025": "Broken Access Control", "A02:2025": "Security Misconfiguration", "A03:2025": "Software Supply Chain Failures",
+  "A04:2025": "Cryptographic Failures", "A05:2025": "Injection", "A06:2025": "Insecure Design", "A07:2025": "Authentication Failures",
+  "A08:2025": "Software or Data Integrity Failures", "A09:2025": "Logging & Alerting Failures", "A10:2025": "Mishandling of Exceptional Conditions",
+};
+const levels = [["vague", "Hint"], ["concrete", "Concrete hint"], ["solution", "Solution"]];
+
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const c of children) e.append(c);
+  return e;
+}
+
+async function post(op, body, headers = {}) {
+  const r = await fetch("/practice/api/" + op, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  return { status: r.status, ...(await r.json()) };
+}
+
+let cases = [];
+let shownKey = "";
+
+async function load() {
+  const r = await fetch("/practice/api/state");
+  cases = (await r.json()).cases;
+  const local = store.get("solved", {});
+  const missing = Object.keys(local).filter((id) => !cases.find((c) => c.id === id)?.solved);
+  if (missing.length) {
+    await post("import", { solved: missing });
+    return load();
+  }
+  for (const c of cases) if (c.solved) local[c.id] = c.solved;
+  store.set("solved", local);
+  const key = cases.map((c) => c.id + (c.solved ?? "")).join();
+  if (key !== shownKey) { shownKey = key; render(); }
+}
+
+function render() {
+  const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.dataset.id));
+  const shown = store.get("hints", {});
+  const root = document.getElementById("cases");
+  root.replaceChildren();
+  const solved = cases.filter((c) => c.solved).length;
+  document.getElementById("progress").textContent = `${solved} of ${cases.length} solved`;
+  for (const [cat, name] of Object.entries(categories)) {
+    const list = cases.filter((c) => c.owasp[0] === cat);
+    if (!list.length) continue;
+    root.append(el("h2", {}, `${cat} ${name}`));
+    for (const c of list) {
+      const body = el("div", { class: "body" });
+      const level = shown[c.id] ?? 0;
+      for (let i = 0; i < level; i++) {
+        body.append(el("div", { class: "hint" }, el("strong", {}, levels[i][1] + ": "), c.hints[levels[i][0]]));
+      }
+      if (level < levels.length) {
+        body.append(el("button", { onclick: () => { shown[c.id] = level + 1; store.set("hints", shown); render(); } }, "Show " + levels[level][1].toLowerCase()));
+      }
+      const input = el("input", { placeholder: "path/to/the/file.go with the flaw", "aria-label": "File with the flaw" });
+      const result = el("span", { class: "note" });
+      body.append(el("form", { onsubmit: async (ev) => {
+        ev.preventDefault();
+        const r = await post("answer", { id: c.id, file: input.value });
+        if (r.correct) { load(); } else { result.textContent = "Not this file."; }
+      } }, input, el("button", { type: "submit" }, "Check"), result));
+      body.append(el("p", { class: "note" }, el("a", { href: `https://synt0x.com/cases/${c.id}/`, target: "_blank", rel: "noopener" }, "Case write-up"), " (contains the solution)"));
+      const d = el("details", { class: c.solved ? "solved" : "", "data-id": c.id },
+        el("summary", {}, el("span", { class: "title" }, c.title), el("span", { class: "badge" }, c.difficulty), el("span", { class: "badge state" }, c.solved ? "solved" : "open")),
+        body);
+      if (open.has(c.id)) d.open = true;
+      root.append(d);
+    }
+  }
+}
+
+document.getElementById("export").addEventListener("click", () => {
+  const data = { solved: store.get("solved", {}), hints: store.get("hints", {}) };
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: "practice-progress.json" });
+  a.click();
+});
+document.getElementById("import").addEventListener("click", () => document.getElementById("file").click());
+document.getElementById("file").addEventListener("change", async (ev) => {
+  const data = JSON.parse(await ev.target.files[0].text());
+  store.set("solved", { ...store.get("solved", {}), ...(data.solved ?? {}) });
+  store.set("hints", { ...store.get("hints", {}), ...(data.hints ?? {}) });
+  shownKey = "";
+  load();
+});
+document.getElementById("reset").addEventListener("click", async () => {
+  if (!confirm("Delete all data of the application and create the demo data again? Your progress stays.")) return;
+  let token = store.get("token", "");
+  if (!token) token = prompt("Reset token (printed by the server at start):") ?? "";
+  if (!token) return;
+  const r = await post("reset", {}, { "X-Practice-Token": token });
+  if (r.status === 403) store.set("token", ""); else store.set("token", token);
+  alert(r.status === 200 ? "The demo data is back." : r.error);
+});
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

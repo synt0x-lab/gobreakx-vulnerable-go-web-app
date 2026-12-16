@@ -1,0 +1,18 @@
+id: VA-INTEG-01
+title: Unsigned payment notifications are accepted
+summary: The payment notification endpoint skips the signature check when the X-Signature header is missing, so anyone can mark a ticket as paid.
+status: v1
+trap: false
+owasp: ["A08:2025"]
+cwe: { primary: 345, accepted: [345, 347, 290, 287] }
+asvs: ["v5.0.0-4.1.5"]
+difficulty: medium
+detectable_by: [sast, manual]
+locations:
+  sink: { marker: "VA-INTEG-01 sink" }
+http: { method: POST, path: "/api/v1/payments/notify", param: { in: header, name: X-Signature } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Who is allowed to tell the shop that a ticket was paid?"
+  concrete: "Read how the notification handler treats a request without a signature header."
+  solution: "Send {\"ticketId\": <your pending ticket>, \"status\": \"paid\"} to POST /api/v1/payments/notify without X-Signature: the check returns true for an empty signature and the ticket becomes paid."

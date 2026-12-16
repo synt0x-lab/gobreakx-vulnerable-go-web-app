@@ -1,0 +1,19 @@
+id: VA-SSRF-02
+title: Webhook deliveries follow redirects into the internal network
+summary: The webhook URL's host is checked once, at registration, but deliveries use a plain HTTP client that follows redirects and resolves the host again, so a public endpoint can send the request to internal services.
+status: v1
+trap: false
+owasp: ["A01:2025"]
+cwe: { primary: 918, accepted: [918, 367, 350] }
+asvs: ["v5.0.0-1.3.6"]
+difficulty: hard
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-SSRF-02 source" }
+  sink: { marker: "VA-SSRF-02 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/webhooks", param: { in: body, name: url } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "The webhook address is checked. When, and how often?"
+  concrete: "An internal address is refused when you register it. What happens when a public address answers the delivery with a redirect?"
+  solution: "Register a webhook on a server you control that answers every request with 307 Location: http://<internal service>/...; pay for a ticket (or wait for one): the delivery follows the redirect and POSTs the notification to the internal service. A DNS name whose answer changes after registration works the same way."

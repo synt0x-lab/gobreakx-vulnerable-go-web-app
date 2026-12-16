@@ -1,0 +1,28 @@
+# Runs the tests of every pull request, also from forks, and shows the
+# summary on the run's page. The pull request's code runs with a read-only
+# token and without secrets; actions are pinned to full commit SHAs.
+name: Pull request check
+
+on:
+  # gbx:VA-CI-02 hop1
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # gbx:VA-CI-02 sink
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: |
+          set -o pipefail
+          go test ./... 2>&1 | tail -n 40 | tee -a "$GITHUB_STEP_SUMMARY"

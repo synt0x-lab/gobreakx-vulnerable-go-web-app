@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://synt0x.com/schemas/gobreakx/manifest-1.json",
+  "title": "gobreakx site package manifest",
+  "type": "object",
+  "required": ["schemaVersion", "version", "commit", "cweVersion", "asvsVersion", "date"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "version": { "type": "string" },
+    "commit": { "type": "string" },
+    "cweVersion": { "type": "string", "description": "MITRE CWE version of every CWE ID in the package." },
+    "asvsVersion": { "type": "string" },
+    "date": { "type": "string", "format": "date", "description": "Commit date of the release." }
+  }
+}

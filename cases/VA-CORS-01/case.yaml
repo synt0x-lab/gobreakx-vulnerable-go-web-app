@@ -1,0 +1,19 @@
+id: VA-CORS-01
+title: CORS reflects any origin with credentials
+summary: The API copies the request's Origin into Access-Control-Allow-Origin and allows credentials, so any web site can read a signed-in user's data.
+status: v1
+trap: false
+owasp: ["A01:2025"]
+cwe: { primary: 942, accepted: [942, 346] }
+asvs: ["v5.0.0-3.4.2"]
+difficulty: easy
+detectable_by: [sast, dast]
+locations:
+  source: { marker: "VA-CORS-01 source" }
+  sink: { marker: "VA-CORS-01 sink" }
+http: { method: GET, path: "/api/v1/me", param: { in: header, name: Origin } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Which other web sites may read the API's answers?"
+  concrete: "Send an API request with an Origin header of a site you control and look at the Access-Control-* response headers."
+  solution: "Any Origin is echoed back with Access-Control-Allow-Credentials: true, so a page on any site can fetch /api/v1/me or /api/v1/tickets with the visitor's cookie and read the answer."

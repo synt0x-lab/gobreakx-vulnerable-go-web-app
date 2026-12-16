@@ -1,0 +1,11 @@
+version: "2"
+sql:
+  - engine: mysql
+    schema: internal/db/migrations
+    queries: internal/db/queries
+    gen:
+      go:
+        package: store
+        out: internal/store
+        emit_json_tags: false
+        emit_interface: false

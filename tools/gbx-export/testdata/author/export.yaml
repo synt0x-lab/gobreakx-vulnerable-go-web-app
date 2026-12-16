@@ -1,0 +1,4 @@
+include: [go.mod, LICENSE, NOTICE, internal]
+exclude: [internal/practice]
+readme: README.export.md
+matchPolicy: MATCH-POLICY.md

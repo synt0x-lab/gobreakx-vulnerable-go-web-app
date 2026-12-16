@@ -1,0 +1,17 @@
+id: VA-DEP-03
+title: An old go-jose release under the OIDC sign-in
+summary: The tree holds github.com/coreos/go-oidc/v3 back to v3.12.0 and with it github.com/go-jose/go-jose/v4 v4.0.4, which is affected by several denial-of-service advisories; the OIDC callback verifies ID tokens with go-oidc, which calls the affected parsing and verification functions.
+status: v1
+trap: false
+owasp: ["A03:2025"]
+cwe: { primary: 1395, accepted: [1395, 1104, 937, 400, 674] }
+asvs: ["v5.0.0-15.2.1"]
+difficulty: medium
+detectable_by: [sca]
+locations:
+  sink: { marker: "VA-DEP-03 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "The vulnerable module is not in your import statements."
+  concrete: "Look at the indirect requirements of go.mod and at what the OIDC library uses to read tokens."
+  solution: "govulncheck reports GO-2026-4945, GO-2026-6810, GO-2026-6812 and GO-2026-6813 in go-jose v4.0.4 with call paths from oidcCallback through oidc.IDTokenVerifier.Verify; a token or key set with deeply nested JSON crashes the parser."

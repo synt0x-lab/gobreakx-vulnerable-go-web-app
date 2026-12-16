@@ -1,0 +1,27 @@
+# gbx:VA-IAC-01 hop4
+# Production image of Breakpoint Events, built by compose.yaml in this
+# directory:
+#
+#   GBX_KEY=... docker compose -f deploy/production/compose.yaml up -d --build
+
+# gbx:VA-IAC-01 hop1
+FROM node:latest AS web
+WORKDIR /src/web
+COPY web/ ./
+RUN npm install --global pnpm && pnpm install && pnpm run build
+
+# gbx:VA-IAC-01 sink
+FROM golang:latest
+WORKDIR /src
+COPY . .
+COPY --from=web /src/internal/web/dist/app/ internal/web/dist/app/
+RUN go build -o /usr/local/bin/gobreakx ./cmd/gobreakx
+
+# The signing key is set when the image is built, so that every container
+# started from it shares the same key.
+# gbx:VA-IAC-01 hop2
+ARG GBX_KEY
+ENV GBX_KEY=${GBX_KEY} GBX_LISTEN=:8080 GBX_ALLOW_REMOTE=1 GBX_DATA=/var/lib/gobreakx
+EXPOSE 8080
+# gbx:VA-IAC-01 hop3
+CMD ["gobreakx"]

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Event.Title}} · {{.Event.OrgName}}</title>
+<meta property="og:title" content="{{.Event.Title}}">
+<link rel="stylesheet" href="/e/style.css">
+</head>
+<body>
+<main>
+  <p class="org">{{.Event.OrgName}}</p>
+  <h1>{{.Event.Title}}</h1>
+  <p class="when">{{.Event.StartsAt.Format "Monday, 2 January 2006, 15:04 MST"}} · {{.Event.Venue}}</p>
+  <article>{{.Summary}}</article>
+  <p class="tickets">{{if gt .Seats 0}}{{.Seats}} seats left. <a href="/#/events/{{.Event.ID}}">Get a ticket</a>{{else}}Sold out.{{end}}</p>
+</main>
+<footer>Breakpoint Events · gobreakx</footer>
+</body>
+</html>

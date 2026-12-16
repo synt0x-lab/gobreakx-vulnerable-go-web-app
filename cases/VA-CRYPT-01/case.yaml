@@ -1,0 +1,17 @@
+id: VA-CRYPT-01
+title: Passwords are stored as unsalted SHA-256
+summary: Passwords are stored as a single unsalted SHA-256 digest, so a leaked users table can be cracked at billions of guesses per second, and equal passwords have equal hashes.
+status: v1
+trap: false
+owasp: ["A04:2025"]
+cwe: { primary: 916, accepted: [916, 759, 760, 328, 327] }
+asvs: ["v5.0.0-11.4.2"]
+difficulty: easy
+detectable_by: [sast]
+locations:
+  sink: { marker: "VA-CRYPT-01 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "How long would it take to try a billion passwords against a stolen hash?"
+  concrete: "Look at the stored form of a password and at the function that produces it."
+  solution: "HashPassword stores sha256(password) in hex with no salt and no work factor. With a copy of the users table, hash each entry of a password list once with SHA-256 and compare: the demo accounts fall to the first good guess, and accounts with the same password share one hash."

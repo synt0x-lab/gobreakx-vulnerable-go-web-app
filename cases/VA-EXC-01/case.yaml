@@ -1,0 +1,19 @@
+id: VA-EXC-01
+title: A broken preview token shows unpublished events
+summary: The public event page hides drafts unless the request has a valid preview token, but when the token cannot be decoded the error is only logged and the page is shown, so any malformed token reveals every draft.
+status: v1
+trap: false
+owasp: ["A10:2025"]
+cwe: { primary: 636, accepted: [636, 755, 754, 280, 285] }
+asvs: ["v5.0.0-16.5.3"]
+difficulty: medium
+detectable_by: [manual, dast]
+locations:
+  source: { marker: "VA-EXC-01 source" }
+  sink: { marker: "VA-EXC-01 sink" }
+http: { method: GET, path: "/e/{org}/{slug}", param: { in: query, name: preview } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "What does the page do when it cannot tell whether you may see it?"
+  concrete: "Compare the answers for a draft's page without a preview token, with a wrong one and with one that is not even hexadecimal."
+  solution: "Open /e/breakpoint/speaker-dinner?preview=zz: decoding the token fails, the error is logged, and visible returns true, so the unpublished event is shown."

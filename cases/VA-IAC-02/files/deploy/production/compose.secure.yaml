@@ -1,0 +1,56 @@
+# Example deployment on a single host: the application with its database.
+# Put a TLS-terminating reverse proxy in front of port 8080, which is
+# published on loopback only; the database is reachable only from the
+# application's network.
+#
+#   GBX_KEY=... GBX_PAYMENT_SECRET=... MYSQL_ROOT_PASSWORD=... GBX_DB_PASSWORD=... \
+#     docker compose -f deploy/production/compose.yaml up -d --build
+name: breakpoint-events
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/production/Dockerfile
+    # gbx:VA-IAC-02 sink
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      GBX_ALLOW_REMOTE: "1"
+      GBX_DSN: "gobreakx:${GBX_DB_PASSWORD:?}@tcp(mysql:3306)/gobreakx"
+      GBX_BASE_URL: https://events.example.org
+      GBX_KEY: ${GBX_KEY:?}
+      GBX_PAYMENT_SECRET: ${GBX_PAYMENT_SECRET:?}
+    volumes: ["uploads:/var/lib/gobreakx"]
+    depends_on:
+      mysql: { condition: service_healthy }
+    networks: [default, backend]
+    restart: unless-stopped
+
+  mysql:
+    # gbx:VA-IAC-02 hop1
+    image: mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: gobreakx
+      MYSQL_USER: gobreakx
+      MYSQL_PASSWORD: ${GBX_DB_PASSWORD:?}
+    volumes: ["db:/var/lib/mysql"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  uploads:
+  db:

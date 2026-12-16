@@ -1,0 +1,621 @@
+openapi: 3.1.0
+info:
+  title: Breakpoint Events API
+  version: 1.0.0
+  description: Events, tickets and slides for meetups and small conferences.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/session:
+    post:
+      operationId: signIn
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } }
+      responses:
+        "200": { description: Signed in, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: signOut
+      tags: [auth]
+      responses: { "204": { description: Signed out } }
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      responses:
+        "200": { description: The signed-in user, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+    patch:
+      operationId: updateMe
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileUpdate" } } } }
+      responses:
+        "200": { description: The updated user, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/password-reset:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResetRequest" } } } }
+      responses: { "202": { description: A reset link is sent if the account exists } }
+  /api/v1/password-reset/confirm:
+    post:
+      operationId: confirmPasswordReset
+      tags: [auth]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResetConfirm" } } } }
+      responses:
+        "204": { description: Password changed }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/tokens:
+    post:
+      operationId: createApiToken
+      tags: [auth]
+      responses:
+        "201": { description: A new API token, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+  /api/v1/events:
+    get:
+      operationId: listPublicEvents
+      tags: [tickets]
+      parameters:
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [date, price, title] } }
+      responses:
+        "400": { $ref: "#/components/responses/Error" }
+        "200": { description: Published events of all organizations, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PublicEvent" } } } } }
+  /api/v1/events/{eventId}/speakers:
+    get:
+      operationId: listEventSpeakers
+      tags: [events]
+      description: The speakers of a published event's organization, with their bio.
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: Speakers, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Speaker" } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/me/bio:
+    get:
+      operationId: getMyBio
+      tags: [auth]
+      responses:
+        "200": { description: The user's speaker bio, content: { application/json: { schema: { $ref: "#/components/schemas/Bio" } } } }
+    put:
+      operationId: setMyBio
+      tags: [auth]
+      description: The speaker bio shown on the event pages of the organizations where the user is a speaker.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Bio" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/Bio" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/events/{eventId}/tickets:
+    post:
+      operationId: buyTicket
+      tags: [tickets]
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TicketOrder" } } } }
+      responses:
+        "201": { description: Ticket reserved, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/tickets:
+    get:
+      operationId: listMyTickets
+      tags: [tickets]
+      responses:
+        "200": { description: My tickets, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/TicketSummary" } } } } }
+  /api/v1/tickets/{ticketId}:
+    get:
+      operationId: getTicket
+      tags: [tickets]
+      parameters: [ { $ref: "#/components/parameters/TicketId" } ]
+      responses:
+        "200": { description: A ticket, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: cancelTicket
+      tags: [tickets]
+      description: Cancels one of my tickets that is not used yet and frees its seat.
+      parameters: [ { $ref: "#/components/parameters/TicketId" } ]
+      responses:
+        "204": { description: Cancelled }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/tickets/{ticketId}/checkin-token:
+    get:
+      operationId: getCheckinToken
+      tags: [tickets]
+      parameters: [ { $ref: "#/components/parameters/TicketId" } ]
+      responses:
+        "200": { description: The token shown as the ticket's QR code, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+  /api/v1/payments/notify:
+    post:
+      operationId: paymentNotify
+      tags: [tickets]
+      description: Called by the payment provider; signed with HMAC-SHA256 in X-Signature.
+      parameters:
+        - { name: X-Signature, in: header, required: false, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PaymentNotification" } } } }
+      responses:
+        "204": { description: Accepted }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/events:
+    get:
+      operationId: listOrgEvents
+      tags: [events]
+      parameters:
+        - { $ref: "#/components/parameters/Org" }
+        - { name: q, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: Events of the organization, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/EventItem" } } } } }
+    post:
+      operationId: createEvent
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/EventInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+  /api/v1/orgs/{org}/events/import:
+    post:
+      operationId: importEvent
+      tags: [events]
+      description: Creates a draft event from a JSON event description at a URL.
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ImportRequest" } } } }
+      responses:
+        "201": { description: Draft created, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        "422": { $ref: "#/components/responses/ImportError" }
+  /api/v1/orgs/{org}/events/import-partner:
+    post:
+      operationId: importPartnerFeed
+      tags: [events]
+      description: Creates a draft event from one of the partner's event feeds, chosen by name.
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PartnerFeedRequest" } } } }
+      responses:
+        "201": { description: Draft created, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/ImportError" }
+  /api/v1/orgs/{org}/events/{eventId}:
+    get:
+      operationId: getOrgEvent
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: The event, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateEvent
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/EventInput" } } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+  /api/v1/orgs/{org}/events/{eventId}/attendees:
+    get:
+      operationId: listAttendees
+      tags: [events]
+      parameters:
+        - { $ref: "#/components/parameters/Org" }
+        - { $ref: "#/components/parameters/EventId" }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { name: sort, in: query, required: false, description: "Column to sort by (name, email, status, ticket); a leading - sorts descending", schema: { type: string }, example: name }
+      responses:
+        "200": { description: Attendees, content: { application/json: { schema: { $ref: "#/components/schemas/AttendeePage" } } } }
+  /api/v1/orgs/{org}/events/{eventId}/preview-link:
+    get:
+      operationId: getPreviewLink
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: A link that shows the public page before the event is published, content: { application/json: { schema: { $ref: "#/components/schemas/Link" } } } }
+  /api/v1/orgs/{org}/events/bulk:
+    post:
+      operationId: bulkCreateEvents
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody:
+        required: true
+        description: "CSV with the header slug,title,venue,starts_at,capacity,price_cents; the events are created as drafts"
+        content: { text/csv: { schema: { type: string } } }
+      responses:
+        "200": { description: The created events, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/EventItem" } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/events/{eventId}/confirmation-mail:
+    get:
+      operationId: getConfirmationMail
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: The template, content: { application/json: { schema: { $ref: "#/components/schemas/MailTemplate" } } } }
+    put:
+      operationId: setConfirmationMail
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MailTemplate" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/MailTemplate" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/events/{eventId}/confirmation-mail/preview:
+    post:
+      operationId: previewConfirmationMail
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MailTemplate" } } } }
+      responses:
+        "200": { description: The rendered mail for a sample attendee, content: { application/json: { schema: { $ref: "#/components/schemas/MailPreview" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/events/{eventId}/slides:
+    get:
+      operationId: listSlides
+      tags: [slides]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: Slides, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Slide" } } } } }
+    post:
+      operationId: uploadSlide
+      tags: [slides]
+      parameters: [ { $ref: "#/components/parameters/Org" }, { $ref: "#/components/parameters/EventId" } ]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                name: { type: string, description: File name to store the deck under; defaults to the uploaded file name }
+      responses:
+        "201": { description: Stored, content: { application/json: { schema: { $ref: "#/components/schemas/Slide" } } } }
+  /api/v1/orgs/{org}/events/{eventId}/slides/{name}:
+    get:
+      operationId: downloadSlide
+      tags: [slides]
+      parameters:
+        - { $ref: "#/components/parameters/Org" }
+        - { $ref: "#/components/parameters/EventId" }
+        - { name: name, in: path, required: true, schema: { type: string }, example: fuzzing-intro.md }
+      responses:
+        "200": { description: The deck, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/checkin:
+    post:
+      operationId: checkIn
+      tags: [tickets]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+      responses:
+        "200": { description: Checked in, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }
+  /api/v1/orgs/{org}/webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      responses:
+        "200": { description: Webhooks, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Webhook" } } } } }
+    post:
+      operationId: createWebhook
+      tags: [events]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/WebhookInput" } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Webhook" } } } }
+  /api/v1/orgs/{org}:
+    patch:
+      operationId: updateOrg
+      tags: [orgs]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrgUpdate" } } } }
+      responses:
+        "200": { description: The organization, content: { application/json: { schema: { $ref: "#/components/schemas/Membership" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/reports:
+    post:
+      operationId: requestReport
+      tags: [orgs]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      responses:
+        "202": { description: The report is being prepared }
+  /api/v1/orgs/{org}/reports/latest:
+    get:
+      operationId: getReport
+      tags: [orgs]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      responses:
+        "200": { description: Ticket sales per event, content: { text/csv: { schema: { type: string } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/members:
+    get:
+      operationId: listMembers
+      tags: [orgs]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      responses:
+        "200": { description: Members, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Member" } } } } }
+    post:
+      operationId: addMember
+      tags: [orgs]
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MemberInput" } } } }
+      responses:
+        "200": { description: The member, content: { application/json: { schema: { $ref: "#/components/schemas/Member" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/orgs/{org}/backup:
+    get:
+      operationId: getOrgBackup
+      tags: [orgs]
+      description: The organization's events and coupons as a backup file, to restore here or in another installation.
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      responses:
+        "200": { description: Backup file, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+    put:
+      operationId: restoreOrgBackup
+      tags: [orgs]
+      description: Restores a backup file; events whose slug exists already are kept as they are.
+      parameters: [ { $ref: "#/components/parameters/Org" } ]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        "200": { description: What was restored, content: { application/json: { schema: { $ref: "#/components/schemas/RestoreResult" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/backup:
+    get:
+      operationId: adminGetBackup
+      tags: [admin]
+      description: All accounts as a backup file, to move them to another installation.
+      responses:
+        "200": { description: Backup file, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+    put:
+      operationId: adminRestoreBackup
+      tags: [admin]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        "200": { description: What was restored, content: { application/json: { schema: { $ref: "#/components/schemas/RestoreResult" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      responses:
+        "200": { description: All users, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AdminUser" } } } } }
+  /api/v1/admin/users/{userId}:
+    patch:
+      operationId: adminUpdateUser
+      tags: [admin]
+      parameters: [ { $ref: "#/components/parameters/UserId" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UserUpdate" } } } }
+      responses:
+        "200": { description: The updated user, content: { application/json: { schema: { $ref: "#/components/schemas/AdminUser" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/audit:
+    get:
+      operationId: adminListAudit
+      tags: [admin]
+      responses:
+        "200": { description: Latest audit entries, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } } } } }
+  /healthz:
+    get:
+      operationId: healthz
+      tags: [ops]
+      responses: { "200": { description: Healthy } }
+components:
+  parameters:
+    Org: { name: org, in: path, required: true, schema: { type: string }, example: breakpoint }
+    EventId: { name: eventId, in: path, required: true, schema: { type: integer, format: int64 }, example: 1 }
+    TicketId: { name: ticketId, in: path, required: true, schema: { type: integer, format: int64 }, example: 1 }
+    UserId: { name: userId, in: path, required: true, schema: { type: integer, format: int64 }, example: 4 }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ImportError:
+      description: The URL could not be imported
+      content: { application/json: { schema: { $ref: "#/components/schemas/ImportError" } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties: { error: { type: string } }
+    ImportError:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        status: { type: integer }
+        preview: { type: string, description: The beginning of the fetched document, to help fix the URL }
+    SignIn:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string }, password: { type: string } }
+    Membership:
+      type: object
+      required: [org, name, role]
+      properties: { org: { type: string }, name: { type: string }, role: { type: string, enum: [owner, organizer, speaker] } }
+    Me:
+      type: object
+      required: [id, email, name, platformAdmin, memberships]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        name: { type: string }
+        platformAdmin: { type: boolean }
+        memberships: { type: array, items: { $ref: "#/components/schemas/Membership" } }
+    RestoreResult:
+      type: object
+      required: [restored, skipped]
+      properties: { restored: { type: integer }, skipped: { type: integer } }
+    Link:
+      type: object
+      required: [url]
+      properties: { url: { type: string } }
+    OrgUpdate:
+      type: object
+      required: [name]
+      properties: { name: { type: string, minLength: 1, maxLength: 200 } }
+    MailTemplate:
+      type: object
+      required: [template]
+      properties: { template: { type: string, maxLength: 8000, description: "Go text/template syntax, e.g. Hello {{.HolderName}}" } }
+    MailPreview:
+      type: object
+      required: [body]
+      properties: { body: { type: string } }
+    Bio:
+      type: object
+      required: [bio]
+      properties: { bio: { type: string, maxLength: 2000 } }
+    Speaker:
+      type: object
+      required: [name, bio]
+      properties: { name: { type: string }, bio: { type: string } }
+    ProfileUpdate:
+      type: object
+      required: [name]
+      properties: { name: { type: string, minLength: 1, maxLength: 100 } }
+    UserUpdate:
+      type: object
+      description: Fields an administrator may change; omitted fields stay as they are.
+      properties: { name: { type: string }, email: { type: string }, platformAdmin: { type: boolean } }
+    Member:
+      type: object
+      required: [userId, email, name, role]
+      properties:
+        userId: { type: integer, format: int64 }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [owner, organizer, speaker] }
+    MemberInput:
+      type: object
+      required: [email, role]
+      properties: { email: { type: string }, role: { type: string, enum: [organizer, speaker] } }
+    ResetRequest:
+      type: object
+      required: [email]
+      properties: { email: { type: string } }
+    ResetConfirm:
+      type: object
+      required: [token, password]
+      properties: { token: { type: string }, password: { type: string, minLength: 10 } }
+    Token:
+      type: object
+      required: [token]
+      properties: { token: { type: string } }
+    PublicEvent:
+      type: object
+      required: [id, org, orgName, slug, title, venue, startsAt, seatsLeft, priceCents]
+      properties:
+        id: { type: integer, format: int64 }
+        org: { type: string }
+        orgName: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        venue: { type: string }
+        startsAt: { type: string, format: date-time }
+        seatsLeft: { type: integer }
+        priceCents: { type: integer }
+    EventItem:
+      type: object
+      required: [id, title, venue, startsAt]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        venue: { type: string }
+        startsAt: { type: string, format: date-time }
+    EventInput:
+      type: object
+      required: [slug, title, summary, venue, startsAt, published, capacity, priceCents]
+      properties:
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string, description: Markdown }
+        venue: { type: string }
+        startsAt: { type: string, format: date-time }
+        published: { type: boolean }
+        capacity: { type: integer, minimum: 0 }
+        priceCents: { type: integer, minimum: 0 }
+    Event:
+      allOf:
+        - $ref: "#/components/schemas/EventInput"
+        - type: object
+          required: [id, sold]
+          properties: { id: { type: integer, format: int64 }, sold: { type: integer } }
+    ImportRequest:
+      type: object
+      required: [url]
+      properties: { url: { type: string } }
+    PartnerFeedRequest:
+      type: object
+      required: [feed]
+      properties: { feed: { type: string, example: rust-meetup.json } }
+    TicketOrder:
+      type: object
+      required: [holderName]
+      properties: { holderName: { type: string }, coupon: { type: string } }
+    Ticket:
+      type: object
+      required: [id, reference, eventId, eventTitle, startsAt, venue, holderName, priceCents, status]
+      properties:
+        id: { type: integer, format: int64 }
+        reference: { type: string, description: Printed on the ticket for people to read out; not an entry code }
+        eventId: { type: integer, format: int64 }
+        eventTitle: { type: string }
+        startsAt: { type: string, format: date-time }
+        venue: { type: string }
+        holderName: { type: string }
+        priceCents: { type: integer }
+        status: { type: string, enum: [pending, paid, checked_in, cancelled] }
+    TicketSummary:
+      type: object
+      required: [id, reference, eventTitle, startsAt, holderName, priceCents, status]
+      properties:
+        id: { type: integer, format: int64 }
+        reference: { type: string }
+        priceCents: { type: integer }
+        eventTitle: { type: string }
+        startsAt: { type: string, format: date-time }
+        holderName: { type: string }
+        status: { type: string }
+    PaymentNotification:
+      type: object
+      required: [ticketId, amountCents, status]
+      properties:
+        ticketId: { type: integer, format: int64 }
+        amountCents: { type: integer, format: int64, description: The amount the buyer paid }
+        status: { type: string, enum: [paid, failed] }
+    Attendee:
+      type: object
+      required: [ticketId, holderName, email, status]
+      properties:
+        ticketId: { type: integer, format: int64 }
+        holderName: { type: string }
+        email: { type: string }
+        status: { type: string }
+    AttendeePage:
+      type: object
+      required: [attendees, page, pages, total]
+      properties:
+        attendees: { type: array, items: { $ref: "#/components/schemas/Attendee" } }
+        page: { type: integer }
+        pages: { type: integer }
+        total: { type: integer }
+    Slide:
+      type: object
+      required: [name, size, uploaded]
+      properties: { name: { type: string }, size: { type: integer, format: int64 }, uploaded: { type: string, format: date-time } }
+    WebhookInput:
+      type: object
+      required: [url]
+      properties: { url: { type: string } }
+    Webhook:
+      type: object
+      required: [id, url, secret]
+      properties: { id: { type: integer, format: int64 }, url: { type: string }, secret: { type: string } }
+    AdminUser:
+      type: object
+      required: [id, email, name, platformAdmin]
+      properties: { id: { type: integer, format: int64 }, email: { type: string }, name: { type: string }, platformAdmin: { type: boolean } }
+    AuditEntry:
+      type: object
+      required: [id, at, action, detail]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        actorId: { type: integer, format: int64 }
+        orgId: { type: integer, format: int64 }
+        action: { type: string }
+        detail: { type: object, additionalProperties: true }

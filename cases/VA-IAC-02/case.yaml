@@ -1,0 +1,18 @@
+id: VA-IAC-02
+title: The production Compose file runs the app privileged and exposes the database
+summary: The example production deployment runs the application container with privileged true and publishes both the application and the MySQL port on every interface of the host, without network separation or container hardening.
+status: v1
+trap: false
+owasp: ["A02:2025"]
+cwe: { primary: 250, accepted: [250, 284, 668, 1327] }
+asvs: ["v5.0.0-13.2.2"]
+difficulty: easy
+detectable_by: [iac]
+locations:
+  hops: [ { marker: "VA-IAC-02 hop1" } ]
+  sink: { marker: "VA-IAC-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A container is only as isolated as you let it be."
+  concrete: "Read deploy/production/compose.yaml: what does each service get from the host, and which ports can the internet reach?"
+  solution: "app has privileged: true, so a code execution in the server controls the host (devices, kernel modules, mounts); mysql publishes 3306 on 0.0.0.0, so the database listens on the host's public address, behind only its password."

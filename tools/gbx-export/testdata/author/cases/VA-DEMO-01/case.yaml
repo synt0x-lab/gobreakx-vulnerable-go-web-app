@@ -1,0 +1,18 @@
+id: VA-DEMO-01
+title: Demo injection
+summary: A demo injection.
+status: v1
+trap: false
+owasp: ["A05:2025"]
+cwe: { primary: 89, accepted: [89, 943] }
+asvs: ["v5.0.0-1.2.4"]
+difficulty: easy
+detectable_by: [sast]
+locations:
+  source: { marker: "VA-DEMO-01 source" }
+  sink: { marker: "VA-DEMO-01 sink" }
+links: { checks: [], concepts: [sql-injection], articles: [] }
+hints:
+  vague: Look around.
+  concrete: Look closer.
+  solution: This is the answer.

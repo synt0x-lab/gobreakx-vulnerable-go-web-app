@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Runs the pinned ZAP API scan and Nuclei against both builds in the
+# Compose environment and writes runs.json for gbx-score (formats zap-json
+# and nuclei-jsonl).
+#
+#   tools/bench-dast.sh <version> <out-dir>
+#
+# The scanners run on the environment's internal network only (no internet
+# access, nothing published on the host) and sign in with an organizer's API
+# token. Nuclei runs twice: its DAST templates fuzz the operations of
+# api/openapi.yaml, and its default templates probe the base URL.
+set -euo pipefail
+
+version=${1:?version}
+out=$(realpath -m "${2:?out dir}")
+repo=$(cd "$(dirname "$0")/.." && pwd)
+zap_version=2.17.1
+zap_image=zaproxy/zap-stable:${zap_version}@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+# Nuclei v3.11.1 (2026-08-08) and nuclei-templates v10.5.3 (2026-11-27), the
+# newest releases at least 14 days old on 2026-12-15. The template archive
+# is GitHub's source tarball of the tag, checked against its SHA-256.
+nuclei_version=3.11.1
+nuclei_image=projectdiscovery/nuclei:v${nuclei_version}@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
+templates_version=10.5.3
+templates_sha256=6a4b0670b52c5186391ed41bbe26de5f14a682aa7dc37aa9bec6e896accf2be5
+compose=(docker compose -f "$repo/deploy/compose.yaml")
+network=gobreakx_internal
+mkdir -p "$out/zap" "$out/nuclei"
+chmod 0777 "$out/zap" "$out/nuclei" # the containers write as their own users
+
+templates="$repo/.tools/nuclei-templates-$templates_version"
+if [[ ! -d $templates ]]; then
+	archive="$repo/.tools/nuclei-templates-$templates_version.tar.gz"
+	mkdir -p "$repo/.tools"
+	curl -fsSL -o "$archive" "https://codeload.github.com/projectdiscovery/nuclei-templates/tar.gz/refs/tags/v$templates_version"
+	echo "$templates_sha256  $archive" | sha256sum --check --quiet
+	mkdir -p "$templates"
+	tar -xzf "$archive" -C "$templates" --strip-components=1
+fi
+# The OpenAPI file names the server as localhost; inside the network the
+# application is http://app:8080.
+sed 's#url: http://localhost:8080#url: http://app:8080#' "$repo/api/openapi.yaml" >"$out/nuclei/openapi.yaml"
+
+declare -A seconds nuclei_seconds
+
+# auth_rule returns ZAP options that add the bearer token to every request.
+auth_rule() {
+	local r=replacer.full_list\(0\)
+	printf '%s ' \
+		"-config $r.description=auth" \
+		"-config $r.enabled=true" \
+		"-config $r.matchtype=REQ_HEADER" \
+		"-config $r.matchstr=Authorization" \
+		"-config $r.regex=false" \
+		"-config '$r.replacement=Bearer $1'"
+}
+
+for variant in vulnerable secure; do
+	tags=""
+	[[ $variant == secure ]] && tags=secure
+	echo "bench-dast: starting the $variant build" >&2
+	GBX_TAGS=$tags GBX_TAG=dev${tags:+-$tags} "${compose[@]}" up -d --build --wait >&2
+
+	jar=$(mktemp)
+	curl -fsS -c "$jar" -H 'Content-Type: application/json' \
+		-d '{"email":"alice@example.org","password":"breakpoint-demo"}' \
+		http://127.0.0.1:8080/api/v1/session >/dev/null
+	token=$(curl -fsS -b "$jar" -X POST -H 'Origin: http://127.0.0.1:8080' \
+		http://127.0.0.1:8080/api/v1/tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+	rm -f "$jar"
+
+	cp "$repo/api/openapi.yaml" "$out/zap/openapi.yaml"
+	start=$(date +%s.%N)
+	# Exit codes 1 and 2 only report alerts.
+	docker run --rm --network "$network" \
+		-v "$out/zap:/zap/wrk:rw" \
+		"$zap_image" zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi \
+		-O http://app:8080 -J "zap-$variant.json" -I -z "$(auth_rule "$token")" >&2 || {
+		rc=$?
+		[[ $rc -le 2 ]] || exit "$rc"
+	}
+	seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
+	mv "$out/zap/zap-$variant.json" "$out/zap-$variant.json"
+
+	echo "bench-dast: nuclei on the $variant build" >&2
+	nuclei=(docker run --rm --network "$network" -w /w -v "$out/nuclei:/w:rw" -v "$templates:/templates:ro"
+		"$nuclei_image" -t /templates -H "Authorization: Bearer $token" -duc -no-color -silent)
+	rm -f "$out/nuclei/"*.jsonl
+	start=$(date +%s.%N)
+	# Values for the path parameters are the examples of api/openapi.yaml.
+	"${nuclei[@]}" -l /w/openapi.yaml -im openapi -dast \
+		-var org=breakpoint -var eventId=1 -var ticketId=1 -var userId=4 -var name=fuzzing-intro.md \
+		-jsonl -o /w/dast.jsonl >&2
+	"${nuclei[@]}" -u http://app:8080 -jsonl -o /w/default.jsonl >&2
+	nuclei_seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
+	# Nuclei writes no file when nothing matched.
+	cat "$out/nuclei/"*.jsonl >"$out/nuclei-$variant.json" 2>/dev/null || true
+	"${compose[@]}" down >&2
+done
+
+commit=$(tar -xOzf "$repo/dist/release/gobreakx-$version-groundtruth.tar.gz" groundtruth.json |
+	python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')
+cat >"$out/runs.json" <<EOF
+{
+  "version": "$version",
+  "commit": "$commit",
+  "date": "$(date -u +%F)",
+  "tools": [
+    {
+      "name": "zap",
+      "class": "dast",
+      "version": "$zap_version",
+      "digest": "${zap_image#*@}",
+      "image": "$zap_image",
+      "config": "API scan of api/openapi.yaml, default policy, organizer API token",
+      "format": "zap-json",
+      "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I -z <replacer rule: Authorization: Bearer <token>>",
+      "scanRoot": "",
+      "durationSeconds": { "vulnerable": ${seconds[vulnerable]}, "secure": ${seconds[secure]} },
+      "sarif": { "vulnerable": "zap-vulnerable.json", "secure": "zap-secure.json" }
+    },
+    {
+      "name": "nuclei",
+      "class": "dast",
+      "version": "$nuclei_version",
+      "digest": "${nuclei_image#*@}",
+      "image": "$nuclei_image",
+      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): DAST templates on the OpenAPI operations, default templates on the base URL; organizer API token",
+      "format": "nuclei-jsonl",
+      "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489] },
+      "command": "nuclei -t <templates> -l openapi.yaml -im openapi -dast -var <path examples> -H <token> -jsonl; nuclei -t <templates> -u http://app:8080 -H <token> -jsonl",
+      "scanRoot": "",
+      "durationSeconds": { "vulnerable": ${nuclei_seconds[vulnerable]}, "secure": ${nuclei_seconds[secure]} },
+      "sarif": { "vulnerable": "nuclei-vulnerable.json", "secure": "nuclei-secure.json" }
+    }
+  ]
+}
+EOF
+rm -rf "$out/zap" "$out/nuclei"
+echo "bench-dast: wrote $out/runs.json" >&2

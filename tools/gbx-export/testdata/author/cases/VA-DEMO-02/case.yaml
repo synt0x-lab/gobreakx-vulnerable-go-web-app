@@ -1,0 +1,18 @@
+id: VA-DEMO-02
+title: Demo trap
+summary: A demo trap.
+status: v1
+trap: true
+owasp: ["A04:2025"]
+cwe: { primary: 327, accepted: [327, 328] }
+asvs: []
+difficulty: easy
+detectable_by: []
+lures: [sast]
+locations:
+  sink: { marker: "VA-DEMO-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: Look around.
+  concrete: Look closer.
+  solution: This is the answer.

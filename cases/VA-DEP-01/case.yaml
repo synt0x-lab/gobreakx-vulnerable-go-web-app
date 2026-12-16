@@ -1,0 +1,17 @@
+id: VA-DEP-01
+title: A jwt release with unbounded header parsing
+summary: The tree requires github.com/golang-jwt/jwt/v5 v5.2.1, affected by GO-2025-3553 (CVE-2025-30204); the API token check passes every bearer token to the affected parser, so anonymous requests make the server allocate memory in proportion to the number of dots in a token.
+status: v1
+trap: false
+owasp: ["A03:2025"]
+cwe: { primary: 1395, accepted: [1395, 1104, 937, 405, 770] }
+asvs: ["v5.0.0-15.2.1"]
+difficulty: easy
+detectable_by: [sca]
+locations:
+  sink: { marker: "VA-DEP-01 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Your own code is not the only code that runs."
+  concrete: "Check the versions in go.mod against the Go vulnerability database, and whether the affected functions are called."
+  solution: "govulncheck reports GO-2025-3553 in jwt v5.2.1 with a call path from verifyAPIToken to Parser.ParseUnverified; a bearer token made of hundreds of thousands of dots makes each request allocate megabytes before the token is refused."

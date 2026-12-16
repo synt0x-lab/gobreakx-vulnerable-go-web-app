@@ -1,0 +1,24 @@
+# Development and test database, published on loopback only. The image is
+# pinned by digest.
+name: gobreakx-dev
+
+services:
+  mysql:
+    image: mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    environment:
+      MYSQL_DATABASE: gobreakx
+      MYSQL_USER: gobreakx
+      MYSQL_PASSWORD: gobreakx
+      MYSQL_ROOT_PASSWORD: gobreakx-root
+    ports:
+      - "127.0.0.1:3316:3306"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pgobreakx-root"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    tmpfs:
+      - /var/lib/mysql
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,9 @@
+# Supply-chain settings: exact versions, 14-day minimum release age,
+# no dependency install scripts.
+packages: ["."]
+saveExact: true
+engineStrict: true
+minimumReleaseAge: 20160
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true

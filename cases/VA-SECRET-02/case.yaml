@@ -1,0 +1,17 @@
+id: VA-SECRET-02
+title: Production secrets remain in the Git history
+summary: The production environment file with the signing key, the payment secret and the database passwords was committed with the deployment example and deleted in the next commit; the current files are clean, but every clone holds the old commit.
+status: v1
+trap: false
+owasp: ["A04:2025"]
+cwe: { primary: 798, accepted: [798, 540, 312, 538, 522] }
+asvs: ["v5.0.0-13.3.1"]
+difficulty: medium
+detectable_by: [secret]
+locations:
+  sink: { marker: "VA-SECRET-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Deleting a file does not delete its past."
+  concrete: "Look at what the repository's earlier commits contained, not only at the files you have."
+  solution: "git log --all --stat shows deploy/production/.env added in the first commit and removed in the second; git show HEAD~1:deploy/production/.env prints the signing key, the payment secret and both database passwords."

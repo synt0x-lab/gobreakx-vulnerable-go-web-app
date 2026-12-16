@@ -1,0 +1,20 @@
+id: VA-SSRF-03
+title: Partner feeds are fetched by a name from the request (trap)
+summary: The partner feed import builds an internal URL from a name in the request, which looks like server-side request forgery; but the host is configured, the name must match a strict pattern and becomes one escaped path segment, and redirects are not followed.
+status: v1
+trap: true
+owasp: ["A01:2025"]
+cwe: { primary: 918, accepted: [918, 22] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast, dast]
+locations:
+  source: { marker: "VA-SSRF-03 source" }
+  sink: { marker: "VA-SSRF-03 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events/import-partner", param: { in: body, name: feed } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A URL built from user input is not always a forgery."
+  concrete: "Which parts of the partner URL can the request change at all?"
+  solution: "Only the last path segment: the host comes from the configuration, the name must look like rust-meetup.json, it is escaped, and the client does not follow redirects. Names with .., @, a scheme or a query are refused with 422."

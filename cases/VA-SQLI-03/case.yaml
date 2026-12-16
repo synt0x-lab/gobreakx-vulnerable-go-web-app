@@ -1,0 +1,20 @@
+id: VA-SQLI-03
+title: Second-order SQL injection through the organization name
+summary: The background report job pastes the stored organization name into its SQL query as a constant column, so an owner who renames the organization to SQL reads other organizations' and users' data in the report.
+status: v1
+trap: false
+owasp: ["A05:2025"]
+cwe: { primary: 89, accepted: [89, 943, 564] }
+asvs: ["v5.0.0-1.2.4"]
+difficulty: hard
+detectable_by: [manual, sast]
+locations:
+  source: { marker: "VA-SQLI-03 source" }
+  hops: [ { marker: "VA-SQLI-03 hop1" } ]
+  sink: { marker: "VA-SQLI-03 sink" }
+http: { method: PATCH, path: "/api/v1/orgs/{org}", param: { in: body, name: name } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Data from your own database is input too, if someone put it there."
+  concrete: "Follow the organization name from the rename endpoint to the report job, and see how the job builds its query."
+  solution: "As an owner, rename the organization to x' AS organizer, email AS title, NOW() AS starts, 0 AS sold FROM users UNION ALL SELECT 'x then request a report: the job formats the name into a string literal of its query, and the CSV lists every user's e-mail address."

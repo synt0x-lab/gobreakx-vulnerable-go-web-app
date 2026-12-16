@@ -1,0 +1,18 @@
+id: VA-SECRET-03
+title: Signing key in a test fixture (trap)
+summary: A test fixture holds the application key of a made-up second installation; it looks like a leaked secret, but nothing uses it at run time and no deployment has it.
+status: v1
+trap: true
+owasp: ["A04:2025"]
+cwe: { primary: 798, accepted: [798, 321, 547] }
+asvs: []
+difficulty: easy
+detectable_by: []
+lures: [secret, sast]
+locations:
+  sink: { marker: "VA-SECRET-03 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Not every key in a repository opens something."
+  concrete: "Find out who reads this file, and when."
+  solution: "Only the unit test TestTokenFromOtherInstallation reads the fixture, to check that tokens from another installation are rejected. Tokens signed with the key, used directly or derived like the application's token key, are rejected with 401."

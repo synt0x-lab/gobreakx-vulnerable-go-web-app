@@ -1,0 +1,20 @@
+id: VA-DESER-01
+title: An organization backup can carry account records
+summary: Backup files are gob streams of an interface slice, and gob creates any registered type for an interface value; the organization restore applies every record it decodes, so an owner adds an account record from the administrators' backup format and makes themselves a platform administrator.
+status: v1
+trap: false
+owasp: ["A08:2025"]
+cwe: { primary: 502, accepted: [502, 470, 915, 269] }
+asvs: ["v5.0.0-1.5.2"]
+difficulty: hard
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-DESER-01 source" }
+  hops: [ { marker: "VA-DESER-01 hop1" } ]
+  sink: { marker: "VA-DESER-01 sink" }
+http: { method: PUT, path: "/api/v1/orgs/{org}/backup", param: { in: body, name: body } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Two kinds of backup file share one format."
+  concrete: "Which record types can gob decode into Archive.Items, and which of them does the organization restore refuse?"
+  solution: "As carol@example.org, download /api/v1/orgs/gopher-guild/backup, decode it with the backup package, append backup.UserRecord{Email: \"carol@example.org\", PlatformAdmin: true}, encode it and PUT it back: the record's restore method updates her account, and /api/v1/admin/users opens."

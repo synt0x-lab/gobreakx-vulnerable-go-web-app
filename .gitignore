@@ -1,0 +1,31 @@
+# Build outputs
+/dist/
+/bin/
+/internal/web/dist/app/
+*.test
+
+# Tooling / benchmark artifacts
+/.tools/
+/bench/out/
+/.task/
+*.out
+*.prof
+coverage.html
+
+# Frontend
+node_modules/
+*.tsbuildinfo
+*.log
+
+# Local data and secrets
+/data/
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+
+/docs/

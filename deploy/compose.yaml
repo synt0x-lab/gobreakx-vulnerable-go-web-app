@@ -1,0 +1,114 @@
+# The complete development environment: the application with its database,
+# an OpenID Connect provider (Dex), a mail catcher (Mailpit) and a stand-in
+# for outside partners. Everything runs on an internal network without
+# internet access; only the edge proxy publishes ports, on loopback only.
+#
+#   docker compose -f deploy/compose.yaml up --build --wait
+#
+#   http://localhost:8080  the application    http://localhost:8025  Mailpit
+#   http://localhost:8090  partner sandbox (payment checkout)
+#
+# All passwords and keys below are development values for this local
+# environment.
+name: gobreakx
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+  restart: unless-stopped
+
+x-image: &image
+  image: ${GBX_IMAGE:-gobreakx}:${GBX_TAG:-dev}
+  build:
+    context: ..
+    args:
+      TAGS: ${GBX_TAGS:-}
+
+services:
+  edge:
+    <<: [*hardened, *image]
+    entrypoint: ["/usr/local/bin/edgeproxy", "-map", ":8080=app:8080", "-map", ":8025=mailpit:8025", "-map", ":8090=partner:8090"]
+    healthcheck: { disable: true }
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:8090:8090"
+    networks: [edge, internal]
+
+  app:
+    <<: [*hardened, *image]
+    environment:
+      GBX_ALLOW_REMOTE: "1"
+      GBX_DSN: "gobreakx:gobreakx@tcp(mysql:3306)/gobreakx"
+      GBX_BASE_URL: http://localhost:8080
+      GBX_KEY: local-development-key-0123456789abcdef
+      GBX_PAYMENT_SECRET: local-payment-sandbox-0123456789abcdef
+      GBX_SMTP: mailpit:1025
+      GBX_OUTBOUND_ALLOW: partner
+      GBX_PARTNER_FEEDS: http://partner:8090/feeds/
+      GBX_OIDC_ISSUER: http://localhost:8080/dex
+      GBX_OIDC_UPSTREAM: http://dex:5556
+      GBX_OIDC_CLIENT_ID: breakpoint-events
+      GBX_OIDC_CLIENT_SECRET: local-dex-client
+      GBX_OIDC_REDIRECT_URL: http://localhost:8080/auth/oidc/callback
+    tmpfs: ["/tmp", "/var/lib/gobreakx:uid=65532,gid=65532,mode=0700"]
+    depends_on:
+      mysql: { condition: service_healthy }
+      dex: { condition: service_started }
+      mailpit: { condition: service_started }
+    networks: [internal]
+
+  partner:
+    <<: [*hardened, *image]
+    entrypoint: ["/usr/local/bin/partnersim"]
+    healthcheck: { disable: true }
+    environment:
+      PARTNER_NOTIFY_URL: http://app:8080/api/v1/payments/notify
+      PARTNER_PAYMENT_SECRET: local-payment-sandbox-0123456789abcdef
+    networks: [internal]
+
+  mysql:
+    image: mysql:8.4.13@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    environment:
+      MYSQL_ROOT_PASSWORD: gobreakx-root
+      MYSQL_DATABASE: gobreakx
+      MYSQL_USER: gobreakx
+      MYSQL_PASSWORD: gobreakx
+    tmpfs: ["/var/lib/mysql", "/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pgobreakx-root"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+    networks: [internal]
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes: ["./dex/config.yaml:/etc/dex/config.yaml:ro"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    restart: unless-stopped
+    networks: [internal]
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp", "/data"]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    restart: unless-stopped
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true
+  edge: {}

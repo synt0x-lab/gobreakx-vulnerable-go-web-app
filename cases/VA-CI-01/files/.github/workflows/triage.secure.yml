@@ -1,0 +1,28 @@
+# Labels new issues: bug reports get "bug", everything else "triage".
+name: Issue triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Choose a label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.issue.title }}
+          NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # gbx:VA-CI-01 sink
+          title="$TITLE"
+          label=triage
+          case "$title" in
+            *bug*|*Bug*|*crash*) label=bug ;;
+          esac
+          gh issue edit "$NUMBER" --repo "$REPO" --add-label "$label"

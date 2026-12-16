@@ -1,0 +1,39 @@
+# Example deployment on a single host: the application with its database.
+# Put a TLS-terminating reverse proxy in front of port 8080.
+#
+#   GBX_KEY=... MYSQL_ROOT_PASSWORD=... GBX_DB_PASSWORD=... \
+#     docker compose -f deploy/production/compose.yaml up -d --build
+name: breakpoint-events
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/production/Dockerfile
+      args:
+        GBX_KEY: ${GBX_KEY}
+    # gbx:VA-IAC-02 sink
+    privileged: true
+    ports: ["8080:8080"]
+    environment:
+      GBX_DSN: "gobreakx:${GBX_DB_PASSWORD}@tcp(mysql:3306)/gobreakx"
+      GBX_BASE_URL: https://events.example.org
+    volumes: ["uploads:/var/lib/gobreakx"]
+    depends_on: [mysql]
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    # gbx:VA-IAC-02 hop1
+    ports: ["3306:3306"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: gobreakx
+      MYSQL_USER: gobreakx
+      MYSQL_PASSWORD: ${GBX_DB_PASSWORD}
+    volumes: ["db:/var/lib/mysql"]
+    restart: unless-stopped
+
+volumes:
+  uploads:
+  db:

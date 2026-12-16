@@ -1,0 +1,9 @@
+# What the exporter copies into the scan trees. Everything not
+# listed here (cases/, docs/, tools/, CI, Taskfile) never leaves the author
+# repository.
+include: [go.mod, go.sum, LICENSE, NOTICE, sqlc.yaml, Dockerfile, .dockerignore, api, cmd, internal, web, deploy]
+exclude: [internal/practice, cmd/gobreakx/practice.go, deploy/compose.practice.yaml, internal/web/dist/app, web/node_modules, web/src/SpeakerBio.tsx]
+readme: tools/gbx-export/README.export.md
+matchPolicy: tools/gbx-export/MATCH-POLICY.md
+history: cases/VA-SECRET-02/history.yaml
+requireCoverage: true

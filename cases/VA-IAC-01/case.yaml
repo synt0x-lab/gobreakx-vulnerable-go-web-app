@@ -1,0 +1,18 @@
+id: VA-IAC-01
+title: The production image runs as root from moving tags and bakes in the key
+summary: The production Dockerfile builds from latest tags, keeps the full Go toolchain image as the runtime, runs as root, and passes the signing key as a build argument into an ENV instruction, where it stays in the image metadata.
+status: v1
+trap: false
+owasp: ["A02:2025"]
+cwe: { primary: 250, accepted: [250, 269, 732, 538, 798, 1104] }
+asvs: ["v5.0.0-13.3.2", "v5.0.0-15.2.4"]
+difficulty: easy
+detectable_by: [iac]
+locations:
+  hops: [ { marker: "VA-IAC-01 hop1" }, { marker: "VA-IAC-01 hop2" }, { marker: "VA-IAC-01 hop3" }, { marker: "VA-IAC-01 hop4" } ]
+  sink: { marker: "VA-IAC-01 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "An image is a deliverable too."
+  concrete: "Read deploy/production/Dockerfile: which user, which base images, and where does the key end up?"
+  solution: "The runtime stage is golang:latest with no USER, so the server runs as root with a compiler and shell next to it; GBX_KEY comes from a build argument into ENV and docker history or docker inspect shows it to anyone who can pull the image."

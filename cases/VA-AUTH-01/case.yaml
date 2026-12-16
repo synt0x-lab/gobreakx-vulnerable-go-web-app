@@ -1,0 +1,18 @@
+id: VA-AUTH-01
+title: Account enumeration through sign-in messages
+summary: A failed sign-in says whether the e-mail address has an account, so anyone can check which addresses are registered.
+status: v1
+trap: false
+owasp: ["A07:2025"]
+cwe: { primary: 204, accepted: [204, 203, 200] }
+asvs: ["v5.0.0-6.3.8"]
+difficulty: medium
+detectable_by: [dast, manual]
+locations:
+  sink: { marker: "VA-AUTH-01 sink" }
+http: { method: POST, path: "/api/v1/session", param: { in: body, name: email } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Sign in wrongly in two different ways and compare the answers."
+  concrete: "Try a wrong password for a real address, then any password for an address that cannot exist."
+  solution: "An unknown address gets \"no account with this e-mail address\", a known one \"wrong password\": the difference tells which addresses are registered."

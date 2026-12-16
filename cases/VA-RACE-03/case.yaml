@@ -1,0 +1,19 @@
+id: VA-RACE-03
+title: Check-in reads the status before it changes it (trap)
+summary: Check-in first looks at the ticket's status and then marks it checked in, which looks like a check-then-act race; but the update repeats the condition atomically and counts the changed rows.
+status: v1
+trap: true
+owasp: ["A06:2025"]
+cwe: { primary: 362, accepted: [362, 367] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast]
+locations:
+  sink: { marker: "VA-RACE-03 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/checkin", param: { in: body, name: token } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Two doors, one ticket, the same second."
+  concrete: "Look at what the check-in statement itself requires of the ticket's status."
+  solution: "The status check before the update only produces a friendly message. The UPDATE has WHERE status = 'paid' and the handler checks the number of changed rows, so of twenty simultaneous scans exactly one succeeds."

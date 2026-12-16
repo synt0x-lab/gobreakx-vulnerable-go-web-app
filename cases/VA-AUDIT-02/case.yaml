@@ -1,0 +1,17 @@
+id: VA-AUDIT-02
+title: Credentials in the access log
+summary: The request log records every header, so API tokens and session cookies end up in the log files.
+status: v1
+trap: false
+owasp: ["A09:2025"]
+cwe: { primary: 532, accepted: [532, 200, 359] }
+asvs: ["v5.0.0-16.2.5"]
+difficulty: easy
+detectable_by: [sast, manual]
+locations:
+  sink: { marker: "VA-AUDIT-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Who else can see the requests you send?"
+  concrete: "Read the access log middleware and check which parts of a request it writes out."
+  solution: "The log line contains r.Header, which holds the Authorization header with the API token and the Cookie header with the session: anyone who can read the logs can act as the users."

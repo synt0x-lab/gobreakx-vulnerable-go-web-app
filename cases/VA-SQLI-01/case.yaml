@@ -1,0 +1,20 @@
+id: VA-SQLI-01
+title: SQL injection in the event search
+summary: The event search formats the search term into a SQL LIKE clause, so any signed-in member can read arbitrary tables.
+status: v1
+trap: false
+owasp: ["A05:2025"]
+cwe: { primary: 89, accepted: [89, 943] }
+asvs: ["v5.0.0-1.2.4"]
+difficulty: easy
+detectable_by: [sast, dast]
+locations:
+  source: { marker: "VA-SQLI-01 source" }
+  hops: [ { marker: "VA-SQLI-01 hop1" } ]
+  sink: { marker: "VA-SQLI-01 sink" }
+http: { method: GET, path: "/api/v1/orgs/{org}/events", param: { in: query, name: q } }
+links: { checks: [], concepts: [sql-injection], articles: [] }
+hints:
+  vague: "Search for something with an apostrophe in it."
+  concrete: "The search term ends up inside a SQL string literal. What else can the same query read?"
+  solution: "Send x%' UNION SELECT id, email, password_hash, NOW() FROM users --  (with a trailing space) as the q parameter of GET /api/v1/orgs/breakpoint/events."

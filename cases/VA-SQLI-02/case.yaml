@@ -1,0 +1,20 @@
+id: VA-SQLI-02
+title: SQL injection through the attendee list's sort parameter
+summary: The sort parameter of the attendee list falls back to the raw value when it is not a known column name, and the repository appends it to ORDER BY, so an organizer can run subqueries and read any data, one bit at a time.
+status: v1
+trap: false
+owasp: ["A05:2025"]
+cwe: { primary: 89, accepted: [89, 943, 564] }
+asvs: ["v5.0.0-1.2.4"]
+difficulty: medium
+detectable_by: [sast, dast]
+locations:
+  source: { marker: "VA-SQLI-02 source" }
+  hops: [ { marker: "VA-SQLI-02 hop1" } ]
+  sink: { marker: "VA-SQLI-02 sink" }
+http: { method: GET, path: "/api/v1/orgs/{org}/events/{eventId}/attendees", param: { in: query, name: sort } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Sorting by a column name: what if the name is not a column?"
+  concrete: "Follow the sort parameter from the attendee handler through attendeeOrder into the repository's query."
+  solution: "As an organizer, sort by (CASE WHEN <condition> THEN -tickets.id ELSE tickets.id END): the list comes back in one order when the condition holds and in the other when it does not, so any subquery (for example on users.email or password_hash) can be read character by character."

@@ -1,0 +1,32 @@
+# Runs the tests of every pull request, also from forks, and posts the
+# summary as a comment so that contributors see the result at once.
+name: Pull request check
+
+on:
+  # gbx:VA-CI-02 hop1
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # gbx:VA-CI-02 sink
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      # gbx:VA-CI-02 hop2
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./... 2>&1 | tail -n 40 > summary.txt || true
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file summary.txt

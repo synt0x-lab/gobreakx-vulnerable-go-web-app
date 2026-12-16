@@ -1,0 +1,19 @@
+id: VA-TRAV-01
+title: Path traversal in the slide download
+summary: The slide download joins the requested file name to the storage directory, so an encoded "../" reads any file the server can read.
+status: v1
+trap: false
+owasp: ["A01:2025"]
+cwe: { primary: 22, accepted: [22, 23, 36, 73] }
+asvs: ["v5.0.0-5.3.2"]
+difficulty: easy
+detectable_by: [sast, dast]
+locations:
+  source: { marker: "VA-TRAV-01 source" }
+  sink: { marker: "VA-TRAV-01 sink" }
+http: { method: GET, path: "/api/v1/orgs/{org}/events/{eventId}/slides/{name}", param: { in: path, name: name } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Where on disk does a downloaded slide come from?"
+  concrete: "A / in the name would be a path separator. How else can you write it in a URL?"
+  solution: "Request GET /api/v1/orgs/breakpoint/events/1/slides/ with ..%2F repeated until you reach the root, followed by etc%2Fpasswd."

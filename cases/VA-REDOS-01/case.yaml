@@ -1,0 +1,19 @@
+id: VA-REDOS-01
+title: Nested quantifiers in the slug pattern (trap)
+summary: The slug pattern has nested quantifiers, which take exponential time on some inputs in backtracking regular expression engines; Go's regexp package is RE2-based and runs in linear time.
+status: v1
+trap: true
+owasp: ["A10:2025"]
+cwe: { primary: 1333, accepted: [1333, 400, 185] }
+asvs: []
+difficulty: easy
+detectable_by: []
+lures: [sast, dast]
+locations:
+  sink: { marker: "VA-REDOS-01 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events", param: { in: body, name: slug } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "The same pattern can be slow in one language and fast in another."
+  concrete: "Which regular expression engine does Go use, and what does it guarantee about matching time?"
+  solution: "Send a slug of five thousand letters followed by !: the answer is an immediate 400. Go's regexp guarantees time linear in the input, so the nested quantifiers cannot backtrack."

@@ -1,0 +1,191 @@
+# Release of the author repository (RELEASING.md). Runs when the maintainer
+# pushes a tag vX.Y.Z or vX.Y.Z-<pre-release> on a commit of main; nobody
+# else starts it. It runs the whole CI for the tagged commit, then:
+#
+#   assets   exports the source trees, the ground truth and the site
+#            package for the tag;
+#   images   builds the vulnerable image (practice mode compiled in, off
+#            unless GBX_PRACTICE=1) and the secure image, pushes them to
+#            ghcr.io, signs them by digest with cosign (keyless, Sigstore),
+#            attests their CycloneDX SBOMs and their build provenance;
+#   publish  signs SHA256SUMS of every file, attests the files' provenance
+#            and creates the GitHub release with the changelog section.
+#
+# This workflow builds gobreakx; it contains no deliberately vulnerable
+# step. The workflows of the cases live under cases/ and only in the
+# exported trees. Third-party actions are pinned by commit SHA, and every
+# job's token has only the permissions it needs.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  REGISTRY: ghcr.io/synt0x-lab
+  VERSION: ${{ github.ref_name }}
+
+jobs:
+  notes:
+    name: Tag and release notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      prerelease: ${{ steps.notes.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # main's history, to check where the tag points
+      - name: The tag points to a commit of main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Semantic version and release notes from CHANGELOG.md
+        id: notes
+        run: |
+          mkdir -p bin/release
+          tools/release-notes.sh "$VERSION" > bin/release/notes.md
+          case "$VERSION" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: bin/release/notes.md
+          retention-days: 7
+
+  ci:
+    name: CI
+    needs: [notes]
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  assets:
+    name: Source trees, ground truth, site package
+    needs: [ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task release:assets VERSION="$VERSION" REVISION="$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: bin/release/assets/
+          retention-days: 7
+
+  images:
+    name: Images, signatures, SBOMs, provenance
+    needs: [ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # keyless signing and attestations (Sigstore)
+      attestations: write # build provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Sign in to ghcr.io
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build, check and push the images
+        run: task release:images VERSION="$VERSION" REVISION="$GITHUB_SHA" REGISTRY="$REGISTRY"
+      - name: SBOMs and image list as release files
+        run: task release:sboms VERSION="$VERSION"
+      - name: Sign the images and attest their SBOMs (cosign, keyless)
+        run: task release:sign
+      - name: Verify the signatures and SBOM attestations
+        run: >-
+          task release:verify COSIGN_VERIFY_FLAGS="--certificate-identity=$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF
+          --certificate-oidc-issuer=https://token.actions.githubusercontent.com"
+      - name: Image digests
+        id: digests
+        run: |
+          while read -r name ref; do
+            echo "${name}=${ref#*@}" >> "$GITHUB_OUTPUT"
+          done < bin/release/images.txt
+      - name: Build provenance of gobreakx
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/gobreakx
+          subject-digest: ${{ steps.digests.outputs.gobreakx }}
+          push-to-registry: true
+      - name: Build provenance of gobreakx-secure
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/gobreakx-secure
+          subject-digest: ${{ steps.digests.outputs.gobreakx-secure }}
+          push-to-registry: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-images
+          path: bin/release/assets/
+          retention-days: 7
+      - name: Sign out of ghcr.io
+        if: always()
+        run: docker logout ghcr.io
+
+  publish:
+    name: Checksums, provenance and the GitHub release
+    needs: [notes, assets, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write # create the release
+      id-token: write # keyless signing and attestations (Sigstore)
+      attestations: write # build provenance of the files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-{assets,images}
+          path: bin/release/assets
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: bin/release
+      - name: SHA256SUMS of every file, signed (cosign, keyless)
+        run: task release:checksums
+      - name: Verify the checksum signature
+        run: >-
+          go run github.com/sigstore/cosign/v3/cmd/cosign@v3.1.6 verify-blob
+          --bundle bin/release/assets/SHA256SUMS.sigstore.json
+          --certificate-identity="$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF"
+          --certificate-oidc-issuer=https://token.actions.githubusercontent.com
+          bin/release/assets/SHA256SUMS
+      - name: Build provenance of the files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: bin/release/assets/SHA256SUMS
+      - name: Create the GitHub release
+        run: |
+          prerelease=()
+          if [ "$PRERELEASE" = "true" ]; then prerelease=(--prerelease); fi
+          gh release create "$VERSION" --verify-tag --title "gobreakx $VERSION" \
+            --notes-file bin/release/notes.md "${prerelease[@]}" bin/release/assets/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.notes.outputs.prerelease }}

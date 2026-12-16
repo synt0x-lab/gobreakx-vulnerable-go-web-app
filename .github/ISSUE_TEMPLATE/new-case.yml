@@ -1,0 +1,65 @@
+name: New case
+description: Propose a weakness or a trap for Breakpoint Events, or report one nobody planted
+title: "New case: "
+labels: ["new case"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you! Describe the case in a few sentences per field; a
+        discussion here comes before the pull request (CONTRIBUTING.md).
+        Problems with the secure build, the tooling or the release belong
+        in a private report instead (SECURITY.md).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - A weakness to plant
+        - A trap (looks like a weakness, but is safe)
+        - A weakness I found that is not a case yet
+    validations:
+      required: true
+  - type: textarea
+    id: weakness
+    attributes:
+      label: The weakness
+      description: What is wrong, and its OWASP Top 10 (2025) category and CWE if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where in Breakpoint Events
+      description: The feature, endpoint or file it lives in (or would live in).
+    validations:
+      required: true
+  - type: textarea
+    id: exploit
+    attributes:
+      label: Exploitation
+      description: The steps or requests an attacker uses, and what they gain. For a trap, why it is safe.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Fix in the secure build
+      description: The standard pattern that removes it.
+  - type: checkboxes
+    id: tools
+    attributes:
+      label: Which tool classes should be able to detect it?
+      options:
+        - label: SAST
+        - label: DAST
+        - label: Dependency scanning (SCA)
+        - label: Secret scanning
+        - label: IaC scanning
+        - label: CI workflow scanning
+        - label: Manual review only
+  - type: input
+    id: credit
+    attributes:
+      label: Credit
+      description: The name to credit in the case, or leave empty.

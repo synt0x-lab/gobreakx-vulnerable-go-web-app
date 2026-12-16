@@ -1,0 +1,18 @@
+id: VA-EXC-02
+title: Internal error details in API responses
+summary: When a request fails inside the server, the API answers with the raw error message, which exposes database and schema details.
+status: v1
+trap: false
+owasp: ["A10:2025"]
+cwe: { primary: 209, accepted: [209, 200, 210, 497] }
+asvs: ["v5.0.0-16.5.1"]
+difficulty: easy
+detectable_by: [dast, manual]
+locations:
+  sink: { marker: "VA-EXC-02 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/events" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Make the server fail in a way it did not plan for, and read the answer."
+  concrete: "The event title has no length check in the application, but the database column has a limit."
+  solution: "Create an event with a title longer than 200 characters: the 500 response carries MySQL's message, including the column name."

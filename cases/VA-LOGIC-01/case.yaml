@@ -1,0 +1,19 @@
+id: VA-LOGIC-01
+title: Tickets are paid whatever amount was charged
+summary: The checkout link carries the amount to charge, and the payment notification handler marks a ticket as paid without comparing the charged amount with the ticket's price, so buyers can pay one cent.
+status: v1
+trap: false
+owasp: ["A06:2025"]
+cwe: { primary: 472, accepted: [472, 602, 840, 20, 841] }
+asvs: ["v5.0.0-2.2.3", "v5.0.0-2.3.1"]
+difficulty: medium
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-LOGIC-01 source" }
+  sink: { marker: "VA-LOGIC-01 sink" }
+http: { method: POST, path: "/api/v1/payments/notify", param: { in: body, name: amountCents } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "Who decides how much a ticket costs at the moment you pay?"
+  concrete: "Look at the payment link the web app gives you, and at what the notification handler compares before it marks a ticket as paid."
+  solution: "Buy a ticket for the paid event, open the Pay now link and change amount=4900 to amount=1 (http://localhost:8090/checkout?ticket=<id>&amount=1), then pay: the provider charges one cent, its signed notification says so, and the shop marks the ticket as paid anyway."

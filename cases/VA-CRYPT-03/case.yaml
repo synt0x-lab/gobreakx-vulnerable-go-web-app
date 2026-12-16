@@ -1,0 +1,17 @@
+id: VA-CRYPT-03
+title: Webhook deliveries do not verify TLS certificates
+summary: The webhook client only verifies server certificates when an environment variable switches verification on, which is off by default, so deliveries go to anyone who can present any certificate on the network path.
+status: v1
+trap: false
+owasp: ["A04:2025"]
+cwe: { primary: 295, accepted: [295, 297, 599] }
+asvs: ["v5.0.0-12.3.2"]
+difficulty: medium
+detectable_by: [sast]
+locations:
+  sink: { marker: "VA-CRYPT-03 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "An https:// URL is only as good as the check behind it."
+  concrete: "Read how the webhook client builds its TLS configuration, and what the default of its setting is."
+  solution: "Register an https webhook whose host you can intercept (or point it at a server with a self-signed certificate): the delivery succeeds, because certificate verification is only enabled with GBX_WEBHOOK_VERIFY_TLS=true."

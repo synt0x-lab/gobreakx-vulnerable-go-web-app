@@ -1,0 +1,19 @@
+id: VA-INTEG-02
+title: Entry codes are checked by a helper that hides the comparison (trap)
+summary: Ticket entry codes carry a MAC that is checked by a small helper, compareSig, which reads like a plain string comparison open to timing attacks; it is hmac.Equal, which takes constant time.
+status: v1
+trap: true
+owasp: ["A08:2025"]
+cwe: { primary: 208, accepted: [208, 345, 347] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sast]
+locations:
+  sink: { marker: "VA-INTEG-02 sink" }
+http: { method: POST, path: "/api/v1/orgs/{org}/checkin", param: { in: body, name: token } }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A helper's name is not its body."
+  concrete: "Open the function that compares the MAC of an entry code with the expected one."
+  solution: "compareSig is hmac.Equal over the two strings: constant time for inputs of equal length, and a different length gives away nothing useful because the length of a MAC is public. Altered, shortened or copied codes are refused."

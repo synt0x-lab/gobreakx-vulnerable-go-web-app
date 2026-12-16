@@ -1,0 +1,19 @@
+id: VA-RACE-01
+title: The last seat can be sold more than once
+summary: Buying a ticket counts the sold tickets and inserts the new one in separate statements without a transaction or lock, so parallel orders oversell an event.
+status: v1
+trap: false
+owasp: ["A06:2025"]
+cwe: { primary: 362, accepted: [362, 367, 820, 821] }
+asvs: ["v5.0.0-2.3.4", "v5.0.0-15.4.2"]
+difficulty: hard
+detectable_by: [manual]
+locations:
+  source: { marker: "VA-RACE-01 source" }
+  sink: { marker: "VA-RACE-01 sink" }
+http: { method: POST, path: "/api/v1/events/{eventId}/tickets" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "What happens when many people want the last seat at the same moment?"
+  concrete: "Read how the order checks the remaining seats and when it records the sale."
+  solution: "Send twenty orders for an event with one free seat at the same time: several pass the count check before any of them inserts, and the event ends up with more tickets than seats."

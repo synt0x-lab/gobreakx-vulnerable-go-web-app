@@ -1,0 +1,18 @@
+id: VA-DEP-02
+title: An x/oauth2 release with an advisory in an unused package (trap)
+summary: The tree requires golang.org/x/oauth2 v0.26.0, which is affected by GO-2025-3488; the advisory is in the package golang.org/x/oauth2/jws, which the program does not import, so module-level scanners report it and reachability analysis does not.
+status: v1
+trap: true
+owasp: ["A03:2025"]
+cwe: { primary: 1395, accepted: [1395, 1104, 937] }
+asvs: []
+difficulty: medium
+detectable_by: []
+lures: [sca]
+locations:
+  sink: { marker: "VA-DEP-02 sink" }
+links: { checks: [], concepts: [], articles: [] }
+hints:
+  vague: "A vulnerable module is not always vulnerable code."
+  concrete: "Which package of golang.org/x/oauth2 does the advisory name, and which packages does the program link?"
+  solution: "GO-2025-3488 affects jws.Verify. go list -deps ./cmd/gobreakx lists golang.org/x/oauth2 and golang.org/x/oauth2/internal but not golang.org/x/oauth2/jws, and govulncheck shows no symbol or package result for it."
