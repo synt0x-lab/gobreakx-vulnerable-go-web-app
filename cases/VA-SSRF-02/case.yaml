@@ -11,6 +11,7 @@ detectable_by: [manual]
 locations:
   source: { marker: "VA-SSRF-02 source" }
   sink: { marker: "VA-SSRF-02 sink" }
+fix_files: [internal/webhooks/client.go]
 http: { method: POST, path: "/api/v1/orgs/{org}/webhooks", param: { in: body, name: url } }
 links: { checks: [], concepts: [ssrf], articles: [] }
 hints:

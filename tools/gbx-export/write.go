@@ -273,7 +273,7 @@ func (r *result) siteFiles() (archive, error) {
 			return nil, err
 		}
 		a["cases/"+c.ID+".md"] = &file{data: body}
-		a["cases/"+c.ID+".fix.diff"] = &file{data: r.fixDiff(byID[c.ID])}
+		a["cases/"+c.ID+".fix.diff"] = &file{data: r.fixDiff(byID[c.ID], c.FixFiles)}
 	}
 	if a["coverage.json"], err = jsonFile(r.coverage()); err != nil {
 		return nil, err
@@ -305,13 +305,17 @@ func checkSiteMarkdown(id string, md []byte) error {
 }
 
 // fixDiff is the unified diff vulnerable → secure of every file that holds
-// a location of the case. Traps have an empty diff.
-func (r *result) fixDiff(e gt.Entry) []byte {
+// a location of the case or is one of its fix_files. Traps have an empty
+// diff.
+func (r *result) fixDiff(e gt.Entry, fixFiles []string) []byte {
 	files := map[string]bool{}
 	for _, vg := range e.Variants {
 		for _, l := range vg.Locations {
 			files[l.File] = true
 		}
+	}
+	for _, f := range fixFiles {
+		files[f] = true
 	}
 	names := make([]string, 0, len(files))
 	for f := range files {

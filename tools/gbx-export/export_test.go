@@ -81,11 +81,14 @@ func TestExportFixture(t *testing.T) {
 	if byID["VA-DEMO-02"].Variants[gt.Vulnerable].Real || byID["VA-DEMO-02"].Variants[gt.Secure].Real {
 		t.Error("a trap is never real")
 	}
-	d := string(r.fixDiff(byID["VA-DEMO-01"]))
+	d := string(r.fixDiff(byID["VA-DEMO-01"], []string{"go.mod"}))
 	if !strings.Contains(d, `-	return fmt.Sprintf("SELECT * FROM t WHERE n = '%s'", n)`) || !strings.Contains(d, `+	return "SELECT * FROM t WHERE n = ?"`) {
 		t.Errorf("fix diff does not show the fix:\n%s", d)
 	}
-	if d := r.fixDiff(byID["VA-DEMO-02"]); len(d) != 0 {
+	if !strings.Contains(d, "--- a/go.mod") {
+		t.Errorf("fix diff does not show the fix_files entry go.mod:\n%s", d)
+	}
+	if d := r.fixDiff(byID["VA-DEMO-02"], nil); len(d) != 0 {
 		t.Errorf("trap fix diff should be empty, got:\n%s", d)
 	}
 }
@@ -240,5 +243,31 @@ func TestCheckCoverage(t *testing.T) {
 	cases[0].Status = "pool"
 	if p := checkCoverage(cases); len(p) != 1 {
 		t.Errorf("a category with one real case: problems %v, want one", p)
+	}
+}
+
+// A file that differs between the trees must belong to a case's fix diff,
+// and a fix_files entry must differ between the trees.
+func TestCheckFixFiles(t *testing.T) {
+	r, err := export(fixture, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := checkFixFiles(r); len(p) != 0 {
+		t.Fatalf("fixture: %v", p)
+	}
+	var demo *gt.Case
+	for _, cd := range r.cases {
+		if cd.c.ID == "VA-DEMO-01" {
+			demo = cd.c
+		}
+	}
+	demo.FixFiles = nil
+	if p := checkFixFiles(r); len(p) != 1 || !strings.Contains(p[0], "go.mod differs") {
+		t.Errorf("uncovered go.mod: got %v", p)
+	}
+	demo.FixFiles = []string{"go.mod", "LICENSE"}
+	if p := checkFixFiles(r); len(p) != 1 || !strings.Contains(p[0], `fix_files "LICENSE" does not differ`) {
+		t.Errorf("unchanged fix_files entry: got %v", p)
 	}
 }

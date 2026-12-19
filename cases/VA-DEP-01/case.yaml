@@ -10,6 +10,7 @@ difficulty: easy
 detectable_by: [sca]
 locations:
   sink: { marker: "VA-DEP-01 sink" }
+fix_files: [go.sum]
 links: { checks: [JWT-08], concepts: [sca, jwt], articles: [] }
 hints:
   vague: "Your own code is not the only code that runs."

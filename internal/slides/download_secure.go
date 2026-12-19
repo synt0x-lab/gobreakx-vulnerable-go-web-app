@@ -5,7 +5,6 @@ package slides
 import (
 	"net/http"
 	"path"
-	"strconv"
 
 	"github.com/synt0x-lab/gobreakx-vulnerable-go-web-app/internal/api"
 	"github.com/synt0x-lab/gobreakx-vulnerable-go-web-app/internal/httpx"
@@ -20,8 +19,19 @@ func (h *Handler) DownloadSlide(w http.ResponseWriter, r *http.Request, _ api.Or
 	if !ok {
 		return
 	}
+	// A slide name is a single file name: no separators, no "." or "..".
+	if name != path.Base(name) || name == "." || name == ".." {
+		httpx.Error(w, http.StatusNotFound)
+		return
+	}
+	er, err := h.eventRoot(e.ID, false)
+	if err != nil {
+		httpx.Error(w, http.StatusNotFound)
+		return
+	}
+	defer func() { _ = er.Close() }()
 	// gbx:VA-TRAV-01 sink
-	f, err := h.root.Open(path.Join(strconv.FormatUint(e.ID, 10), name))
+	f, err := er.Open(name)
 	if err != nil {
 		httpx.Error(w, http.StatusNotFound)
 		return

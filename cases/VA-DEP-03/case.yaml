@@ -10,6 +10,7 @@ difficulty: medium
 detectable_by: [sca]
 locations:
   sink: { marker: "VA-DEP-03 sink" }
+fix_files: [go.sum]
 links: { checks: [JWT-08], concepts: [sca, oidc], articles: [] }
 hints:
   vague: "The vulnerable module is not in your import statements."

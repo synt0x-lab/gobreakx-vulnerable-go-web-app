@@ -144,6 +144,9 @@ func export(root, version string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if problems := checkFixFiles(r); len(problems) > 0 {
+		return nil, fmt.Errorf("fix diff check failed (%d):\n  %s", len(problems), strings.Join(problems, "\n  "))
+	}
 	if problems := checkCoverage(r.gt.Cases); cfg.RequireCoverage && len(problems) > 0 {
 		return nil, fmt.Errorf("the v1 coverage conditions are not met (%d):\n  %s", len(problems), strings.Join(problems, "\n  "))
 	}

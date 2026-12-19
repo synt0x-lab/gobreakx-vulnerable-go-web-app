@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -44,9 +45,13 @@ type Case struct {
 	// scored only for tools of these classes. Real cases have none.
 	Lures     []string  `yaml:"lures,omitempty" json:"lures,omitempty"`
 	Locations Locations `yaml:"locations" json:"-"`
-	HTTP      *HTTP     `yaml:"http,omitempty" json:"http,omitempty"`
-	Links     Links     `yaml:"links" json:"links"`
-	Hints     Hints     `yaml:"hints" json:"hints"`
+	// FixFiles lists exported files that the fix changes although they
+	// hold no location of the case (e.g. the client a sink calls). They
+	// only extend the site's fix diff; they are not scored.
+	FixFiles []string `yaml:"fix_files,omitempty" json:"-"`
+	HTTP     *HTTP    `yaml:"http,omitempty" json:"http,omitempty"`
+	Links    Links    `yaml:"links" json:"links"`
+	Hints    Hints    `yaml:"hints" json:"hints"`
 }
 
 // Hints are the three practice-mode hint levels, from vague to the full
@@ -208,6 +213,17 @@ func (c *Case) Validate() error {
 	for _, l := range c.Lures {
 		if !slices.Contains(ToolClasses, l) {
 			add("lures %q is not a tool class", l)
+		}
+	}
+	if c.Trap && len(c.FixFiles) > 0 {
+		add("a trap has no fix_files")
+	}
+	for i, f := range c.FixFiles {
+		if f == "" || path.IsAbs(f) || path.Clean(f) != f || f == ".." || strings.HasPrefix(f, "../") {
+			add("fix_files %q is not a clean relative path of the exported tree", f)
+		}
+		if slices.Contains(c.FixFiles[:i], f) {
+			add("fix_files %q is listed twice", f)
 		}
 	}
 	for _, r := range c.Roles() {

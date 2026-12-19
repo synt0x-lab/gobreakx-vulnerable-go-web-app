@@ -38,12 +38,26 @@ segments.
 
 ## Fix
 
-The secure build opens the file through an `os.Root` (Go 1.24+) on the
-slide directory. `Root.Open` refuses any name that would leave the root,
-whether through `..`, an absolute path or a symbolic link:
+The secure build accepts only a single file name and opens it through an
+`os.Root` (Go 1.24+) on the event's own folder. `Root.Open` refuses any
+name that would leave the root, whether through `..`, an absolute path or
+a symbolic link:
 
 ```go
-f, err := h.root.Open(path.Join(strconv.FormatUint(e.ID, 10), name))
+if name != path.Base(name) || name == "." || name == ".." {
+	httpx.Error(w, http.StatusNotFound)
+	return
+}
+er, err := h.root.OpenRoot(strconv.FormatUint(e.ID, 10)) // via h.eventRoot
+// …
+f, err := er.Open(name)
 ```
+
+The root must be the event's folder, not the whole slide directory: with
+a root on `<slides>`, `path.Join("1", "../5/deck.md")` becomes `5/deck.md`,
+which is inside the root, so `Root.Open` would serve event 5's deck,
+possibly another organization's, through the URL of event 1
+(`..%2F5%2Fdeck.md`). The exploit tests cover both names: one that leaves
+the data directory and one that reaches another event.
 
 ASVS 5.0 requirement 5.3.2.

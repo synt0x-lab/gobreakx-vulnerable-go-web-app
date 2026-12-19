@@ -8,6 +8,37 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-19
+
+Fixes a weakness in the secure build and a trap that was not safe, both in
+the slide storage, and completes the site package's fix diffs. No tool
+reported either slide location in the 0.1.2 results (TN in every column),
+so their numbers stand; the 0.1.2 ground truth is wrong for these two cases
+and the secure tree of 0.1.2 is not secure at VA-TRAV-01.
+
+- VA-TRAV-01: the secure build opened the slide through an `os.Root` on
+  the whole slide directory, so a name such as `../5/deck.md`, which
+  `path.Join` turns into `5/deck.md` inside the root, served another
+  event's deck, also another organization's, through the URL of an event
+  of the caller's own (`..%2F5%2Fdeck.md`). The secure build now accepts a
+  single file name only and opens it through a root on the event's own
+  folder. The exploit tests add the cross-event read; the description and
+  fix diff show the corrected fix.
+- VA-TRAV-03 (trap): the upload wrote through the same root on the whole
+  slide directory, so a speaker could overwrite another event's decks with
+  the name `../<event>/<file>`; the trap was not safe in either build. The
+  upload now writes through a root on the event's own folder, with the
+  user-chosen name still unvalidated, so the case stays a trap. Its exploit
+  test adds the cross-event name; the description, summary and solution
+  hint say why the root must be the event's folder.
+- Site package: a case's fix diff covered only the files holding its
+  locations, so VA-SSRF-02's diff was empty (the fix is the guarded client
+  in `internal/webhooks/client.go`) and VA-DEP-01's and VA-DEP-03's lacked
+  `go.sum`. A case can now name such files in `fix_files` (author field,
+  neither scored nor in the ground truth), and the export fails when a
+  file that differs between the trees belongs to no case's fix diff, or a
+  `fix_files` entry does not differ.
+
 ## [0.1.2] - 2026-12-16
 
 Both images are built with Go 1.27.5. The cases and their ground truth are

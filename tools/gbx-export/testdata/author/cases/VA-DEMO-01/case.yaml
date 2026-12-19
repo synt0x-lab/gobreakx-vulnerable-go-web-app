@@ -11,6 +11,7 @@ detectable_by: [sast]
 locations:
   source: { marker: "VA-DEMO-01 source" }
   sink: { marker: "VA-DEMO-01 sink" }
+fix_files: [go.mod]
 links: { checks: [], concepts: [sql-injection], articles: [] }
 hints:
   vague: Look around.

@@ -58,6 +58,20 @@ func (h *Handler) event(w http.ResponseWriter, r *http.Request, eventID api.Even
 	return e, true
 }
 
+// eventRoot opens the event's own folder below the slide directory as a
+// root, creating it first if create is set. Names are resolved inside that
+// folder only, so "../<other event>/<file>" cannot reach another event's
+// files.
+func (h *Handler) eventRoot(eventID uint64, create bool) (*os.Root, error) {
+	dir := strconv.FormatUint(eventID, 10)
+	if create {
+		if err := h.root.MkdirAll(dir, 0o750); err != nil {
+			return nil, err
+		}
+	}
+	return h.root.OpenRoot(dir)
+}
+
 // ListSlides handles GET /api/v1/orgs/{org}/events/{eventId}/slides.
 func (h *Handler) ListSlides(w http.ResponseWriter, r *http.Request, _ api.Org, eventID api.EventId) {
 	e, ok := h.event(w, r, eventID)
@@ -97,13 +111,14 @@ func (h *Handler) UploadSlide(w http.ResponseWriter, r *http.Request, _ api.Org,
 	if name == "" {
 		name = hdr.Filename
 	}
-	dir := strconv.FormatUint(e.ID, 10)
-	if err := h.root.MkdirAll(dir, 0o750); err != nil {
+	er, err := h.eventRoot(e.ID, true)
+	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
+	defer func() { _ = er.Close() }()
 	// gbx:VA-TRAV-03 sink
-	dst, err := h.root.Create(path.Join(dir, name))
+	dst, err := er.Create(name)
 	if err != nil {
 		httpx.Error(w, http.StatusBadRequest)
 		return

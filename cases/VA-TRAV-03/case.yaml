@@ -1,6 +1,6 @@
 id: VA-TRAV-03
 title: Upload with a user-chosen file name through os.Root (trap)
-summary: The slide upload writes to a path built from a user-chosen name, but through an os.Root, which keeps every write inside the slide directory.
+summary: The slide upload writes to a path built from a user-chosen name, but through an os.Root on the event's folder, which keeps every write inside that folder.
 status: v1
 trap: true
 owasp: ["A01:2025"]
@@ -17,4 +17,4 @@ links: { checks: [], concepts: [], articles: [] }
 hints:
   vague: "Try to make an upload land outside the event folder."
   concrete: "Read the type of the value the upload handler writes through."
-  solution: "It does not work: os.Root confines every path to the slide directory. This is a trap for scanners that match user input flowing into a file path without knowing os.Root."
+  solution: "It does not work: os.Root confines every path to the event's own folder, so neither ../../x nor ../<other event>/x gets out. This is a trap for scanners that match user input flowing into a file path without knowing os.Root."
