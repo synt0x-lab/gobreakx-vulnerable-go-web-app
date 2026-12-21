@@ -96,6 +96,23 @@ func goTool(repo, cache, pkg, module string) (bin, version, sum string, err erro
 // ctx is the context of every command the runner starts.
 var ctx = context.Background()
 
+// gosecCWE holds rule→CWE supplements per gosec version. gosec 2.30.0 maps
+// these rules in ruleToCWE (issue/issue.go), but its CWE list (cwe/data.go)
+// lacks the three IDs, so its reports carry no CWE for them. The values are
+// gosec's own. A version without an entry gets no supplement: check its two
+// tables when the pin changes.
+//
+// Temporary: once the RuleMapX dataset is read in, it is the source of this
+// supplement (the CWE its source claims, with the cwe-not-emitted flag).
+// The scorer's test (TestRuleCWESupplement) stays.
+var gosecCWE = map[string]map[string][]int{
+	"2.30.0": {
+		"G116": {838}, // Trojan Source: bidirectional control characters
+		"G121": {346}, // overbroad CrossOriginProtection bypass patterns
+		"G710": {601}, // open redirect (CodeQL go/unvalidated-url-redirection: CWE-601)
+	},
+}
+
 var scanners = map[string]scanner{
 	"gosec": {prepare: func(repo, cache string) (*toolRun, func(job) error, error) {
 		bin, version, sum, err := goTool(repo, cache, "github.com/securego/gosec/v2/cmd/gosec", "github.com/securego/gosec/v2")
@@ -105,6 +122,7 @@ var scanners = map[string]scanner{
 		tr := &toolRun{
 			Name: "gosec", Class: "sast", Version: version, Digest: sum, Config: "default rules",
 			Command: "gosec -fmt sarif -out <sarif> -no-fail -quiet ./...",
+			RuleCWE: gosecCWE[version],
 		}
 		return tr, func(j job) error {
 			return hostRun([]string{bin, "-fmt", "sarif", "-out", j.report, "-no-fail", "-quiet", "./..."})

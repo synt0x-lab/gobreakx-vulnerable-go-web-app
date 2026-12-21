@@ -8,6 +8,12 @@ retired.
 
 ## [Unreleased]
 
+- Measurement: gosec 2.30.0 reports G116, G121 and G710 without a CWE,
+  because its CWE list lacks the IDs its own rule table names (838, 346,
+  601). The gosec run now supplies them as a rule map bound to that
+  version. The published 0.1.2 and 0.1.3 numbers stand: gosec reported
+  none of the three rules in either measurement.
+
 ## [0.1.3] - 2026-12-19
 
 Fixes a weakness in the secure build and a trap that was not safe, both in

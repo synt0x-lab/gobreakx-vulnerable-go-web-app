@@ -243,6 +243,49 @@ func TestScopeAndDefaultCWE(t *testing.T) {
 
 // TestResultsSchema checks a scored result against the published JSON
 // Schema of the results file.
+// gosec 2.30.0 reports G116, G121 and G710 without a CWE. The run's rule map
+// supplies it, whatever the source of the map is, and never replaces a CWE
+// the tool gave.
+func TestRuleCWESupplement(t *testing.T) {
+	sarif := `{"runs":[{"tool":{"driver":{"rules":[
+	  {"id":"G710","properties":{"precision":"high","tags":["security","MEDIUM"]}},
+	  {"id":"G304","relationships":[{"target":{"id":"22","toolComponent":{"name":"CWE"}}}]}]}},
+	  "results":[
+	  {"ruleId":"G710","locations":[{"physicalLocation":{"artifactLocation":{"uri":"a.go"},"region":{"startLine":10}}}]},
+	  {"ruleId":"G304","locations":[{"physicalLocation":{"artifactLocation":{"uri":"b.go"},"region":{"startLine":20}}}]}
+	  ]}]}`
+	p := filepath.Join(t.TempDir(), "gosec.sarif")
+	if err := os.WriteFile(p, []byte(sarif), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	found, err := readSARIF(p, "/scan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := testGT()
+	g.Cases[0].CWE = gt.CWE{Primary: 601, Accepted: []int{601}}
+	run := func(m map[string][]int) ToolResult {
+		return score(g, ToolRun{Name: "gosec", Class: "sast", RuleCWE: m}, map[string][]finding{gt.Vulnerable: found})
+	}
+
+	res := run(nil)
+	if o := res.Cases[0].Outcome[gt.Vulnerable]; o != "FN" || len(res.LocationOnly) != 1 {
+		t.Errorf("without a map: outcome %s, location-only %d; want FN, 1", o, len(res.LocationOnly))
+	}
+
+	// The G304 entry is wrong on purpose: the tool's own CWE-22 must win.
+	res = run(map[string][]int{"G710": {601}, "G304": {601}})
+	if o := res.Cases[0].Outcome[gt.Vulnerable]; o != "TP" || len(res.LocationOnly) != 0 {
+		t.Errorf("with a map: outcome %s, location-only %d; want TP, 0", o, len(res.LocationOnly))
+	}
+	if h := res.Cases[0].Hits[gt.Vulnerable]; len(h) != 1 || h[0].CWESource != "rule-map" {
+		t.Errorf("G710 hit %+v, want cweSource rule-map", h)
+	}
+	if h := res.Cases[1].Hits[gt.Vulnerable]; len(h) != 1 || h[0].CWESource != "" || len(h[0].CWE) != 1 || h[0].CWE[0] != 22 {
+		t.Errorf("G304 hit %+v, want the tool's own CWE-22", h)
+	}
+}
+
 func TestResultsSchema(t *testing.T) {
 	g := testGT()
 	res := Results{
