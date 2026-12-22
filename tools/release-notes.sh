@@ -23,6 +23,7 @@ else
 	line=$(grep -E "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" "$changelog" || true)
 	if [[ -z $line ]]; then
 		echo "release-notes: no '## [$version] - YYYY-MM-DD' section in $changelog" >&2
+		echo "release-notes: to make it from '## [Unreleased]', run: task release:prepare VERSION=$tag" >&2
 		exit 1
 	fi
 	date -d "${line##* - }" +%F >/dev/null 2>&1 || {

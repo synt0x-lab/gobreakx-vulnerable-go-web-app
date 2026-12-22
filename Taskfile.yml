@@ -214,12 +214,19 @@ tasks:
   # pushed tag; the maintainer can rehearse them against a throw-away
   # registry with a throw-away cosign key. Linux only (sha256sum).
 
+  release:prepare:
+    desc: Rename the Unreleased section of CHANGELOG.md to the release, dated today; commits nothing (VERSION=vX.Y.Z)
+    requires: { vars: [VERSION] }
+    cmds:
+      - tools/release-prepare.sh {{.VERSION}}
+
   release:notes:
     desc: Check a release tag and write its notes from CHANGELOG.md to bin/release/notes.md (VERSION=vX.Y.Z[-rc.N])
     requires: { vars: [VERSION] }
     cmds:
       - mkdir -p {{.RELEASE_DIR}}
-      - tools/release-notes.sh {{.VERSION}} > {{.RELEASE_DIR}}/notes.md
+      # No empty or partial notes.md stays behind after a failed check.
+      - tools/release-notes.sh {{.VERSION}} > {{.RELEASE_DIR}}/notes.md || { rm -f {{.RELEASE_DIR}}/notes.md; exit 1; }
 
   release:assets:
     desc: Export the release files of a tag into bin/release/assets and check them (VERSION, REVISION)

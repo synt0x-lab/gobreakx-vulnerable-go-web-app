@@ -76,7 +76,10 @@ Demo accounts (password `breakpoint-demo`): `olivia@example.org` (owner),
    `runs.json` names the tool, its class (`sast`, `dast`, `sca`,
    `secret`, `iac` or `ci`) and one report per variant; `gbx-score` reads
    SARIF 2.1.0, ZAP's JSON report and the JSON output of Nuclei,
-   TruffleHog and actionlint.
+   TruffleHog and actionlint. A tool built from add-ons may list them
+   (`addons`: id, version, status); `gbx-score` copies the list into the
+   results unchanged. The maintainer's ZAP runs record the add-ons of the
+   scanning instance there.
 
 A finding hits a case when it is on the case's file within two lines (a
 dependency finding: on the module it names) and carries one of the case's

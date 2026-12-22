@@ -8,6 +8,24 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+- Measurement: ZAP runs with `-silent`, so `zap-api-scan.py` no longer
+  tries to update the image's add-ons or to install `pscanrulesBeta`; the
+  pinned image digest now pins ZAP's rules on any network. A hook reads
+  the add-ons of the scanning ZAP instance from its API, and the results
+  file records them: `tools[].addons`, id, version and status of each, an
+  optional field of `results.schema.json` (schema version stays 1).
+  A measurement stops if the list cannot be read.
+- The published 0.1.2 and 0.1.3 results stay as they are and carry no
+  add-on list. Their ZAP add-on versions are known by inference, not
+  recorded: the scans ran on the internal Compose network without
+  internet, where `-addonupdate` and `-addoninstall pscanrulesBeta` fail,
+  so the image's own add-ons were used (`ascanrules` 84, `pscanrules` 79,
+  `domxss` 24; no `pscanrulesBeta`). With the same image and
+  `--network none` the update failed in exactly that way, but ZAP's report
+  does not name the add-ons, so this is not proven for those runs.
+
 ## [0.1.4] - 2026-12-21
 
 - Measurement: gosec 2.30.0 reports G116, G121 and G710 without a CWE,

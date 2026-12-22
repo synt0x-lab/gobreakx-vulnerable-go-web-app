@@ -49,7 +49,11 @@ type ToolRun struct {
 	// MinLevel drops SARIF results below this level ("note", "warning",
 	// "error") when the tool marks what it does not consider a finding
 	// by level (govulncheck: "error" means a vulnerable symbol is called).
-	MinLevel string             `json:"minLevel,omitempty"`
+	MinLevel string `json:"minLevel,omitempty"`
+	// Addons are the add-ons of the scanning instance of a tool built from
+	// add-ons (ZAP: read from its API by tools/zap-hooks.py), so the rule
+	// versions behind the findings are known. Copied to the results as is.
+	Addons   []Addon            `json:"addons,omitempty"`
 	Digest   string             `json:"digest"`
 	Image    string             `json:"image,omitempty"`
 	Config   string             `json:"config,omitempty"`

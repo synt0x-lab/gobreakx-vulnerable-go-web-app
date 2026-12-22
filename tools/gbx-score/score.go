@@ -44,6 +44,7 @@ type ToolResult struct {
 	RuleCWE    map[string][]int   `json:"ruleCWE,omitempty"`
 	DefaultCWE []int              `json:"defaultCWE,omitempty"`
 	MinLevel   string             `json:"minLevel,omitempty"`
+	Addons     []Addon            `json:"addons,omitempty"`
 	Cases      []CaseResult       `json:"cases"`
 	// Metrics count the cases in the tool class's scope; MetricsAll count
 	// every case the tool can be measured on (request tools: every case
@@ -53,6 +54,14 @@ type ToolResult struct {
 	Breakdown    map[string]map[string]Metrics `json:"breakdown"`
 	LocationOnly []Located                     `json:"locationOnly"`
 	Unclassified []Located                     `json:"unclassified"`
+}
+
+// Addon is one add-on of the tool instance that ran the scan (ZAP:
+// autoupdate/view/installedAddons).
+type Addon struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Status  string `json:"status"` // release | beta | alpha
 }
 
 // CaseResult is the outcome of one case in both variants.
@@ -232,7 +241,7 @@ func accepted(f finding, e *gt.Entry) bool {
 func score(g *gt.GroundTruth, tr ToolRun, findings map[string][]finding) ToolResult {
 	res := ToolResult{
 		Name: tr.Name, Class: tr.Class, Version: tr.Version, Digest: tr.Digest, Image: tr.Image, Config: tr.Config, Format: tr.Format, Command: tr.Command, Seconds: tr.Seconds,
-		RuleCWE: tr.RuleCWE, DefaultCWE: tr.DefaultCWE, MinLevel: tr.MinLevel,
+		RuleCWE: tr.RuleCWE, DefaultCWE: tr.DefaultCWE, MinLevel: tr.MinLevel, Addons: tr.Addons,
 		Metrics: map[string]Metrics{}, MetricsAll: map[string]Metrics{}, Breakdown: map[string]map[string]Metrics{},
 		LocationOnly: []Located{}, Unclassified: []Located{},
 	}

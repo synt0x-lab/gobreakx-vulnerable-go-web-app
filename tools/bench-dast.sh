@@ -16,6 +16,13 @@
 # access, nothing published on the host) and sign in with an organizer's API
 # token. Nuclei runs twice: its DAST templates fuzz the operations of
 # api/openapi.yaml, and its default templates probe the base URL.
+#
+# ZAP runs with -silent: zap-api-scan.py then neither updates the add-ons
+# of the image nor installs pscanrulesBeta, so the pinned image digest pins
+# the rules. A hook (tools/zap-hooks.py) reads the add-ons of the scanning
+# ZAP instance from its API; they go to runs.json (addons: id, version,
+# status) and from there to the results file. Without that list the
+# measurement stops.
 set -euo pipefail
 
 version=${1:?version}
@@ -66,7 +73,7 @@ fi
 # application is http://app:8080.
 sed 's#url: http://localhost:8080#url: http://app:8080#' "$tree/api/openapi.yaml" >"$out/nuclei/openapi.yaml"
 
-declare -A seconds nuclei_seconds
+declare -A seconds nuclei_seconds addons
 
 # wait_up waits until the application answers through the edge proxy.
 # Compose's --wait is not used: some Compose releases fail it for services
@@ -83,10 +90,13 @@ wait_up() {
 
 docker compose version >&2
 
-# auth_rule returns ZAP options that add the bearer token to every request.
-auth_rule() {
+# zap_options returns the ZAP options: -silent (no add-on update or
+# install, see above) and a replacer rule that adds the bearer token to
+# every request.
+zap_options() {
 	local r=replacer.full_list\(0\)
 	printf '%s ' \
+		"-silent" \
 		"-config $r.description=auth" \
 		"-config $r.enabled=true" \
 		"-config $r.matchtype=REQ_HEADER" \
@@ -118,17 +128,33 @@ for variant in vulnerable secure; do
 	rm -f "$jar"
 
 	cp "$tree/api/openapi.yaml" "$out/zap/openapi.yaml"
+	cp "$repo/tools/zap-hooks.py" "$out/zap/zap-hooks.py"
+	rm -f "$out/zap/zap-addons.json"
 	start=$(date +%s.%N)
 	# Exit codes 1 and 2 only report alerts.
 	docker run --rm --network "$network" \
 		-v "$out/zap:/zap/wrk:rw" \
 		"$zap_image" zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi \
-		-O http://app:8080 -J "zap-$variant.json" -I -z "$(auth_rule "$token")" >&2 || {
+		-O http://app:8080 -J "zap-$variant.json" -I --hook /zap/wrk/zap-hooks.py -z "$(zap_options "$token")" >&2 || {
 		rc=$?
 		[[ $rc -le 2 ]] || exit "$rc"
 	}
 	seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
 	mv "$out/zap/zap-$variant.json" "$out/zap-$variant.json"
+	if ! addons[$variant]=$(python3 - "$out/zap/zap-addons.json" <<'PY'
+import json, sys
+a = json.load(open(sys.argv[1]))
+assert isinstance(a, list) and a, "no add-ons"
+for e in a:
+    assert set(e) == {"id", "version", "status"} and e["id"] and e["version"], e
+    assert e["status"] in ("release", "beta", "alpha"), e
+assert [e["id"] for e in a] == sorted({e["id"] for e in a}), "ids not sorted or not unique"
+print(json.dumps(a, separators=(",", ":")))
+PY
+	); then
+		echo "bench-dast: no add-on list of the ZAP instance for the $variant build" >&2
+		exit 1
+	fi
 
 	echo "bench-dast: nuclei on the $variant build" >&2
 	nuclei=(docker run --rm --network "$network" -w /w -v "$out/nuclei:/w:rw" -v "$templates:/templates:ro"
@@ -150,6 +176,11 @@ for variant in vulnerable secure; do
 	cat "$out/nuclei/"*.jsonl >"$out/nuclei-$variant.json" 2>/dev/null || true
 	"${compose[@]}" down >&2
 done
+# Both scans ran from the same image with -silent: the add-ons must agree.
+if [[ ${addons[vulnerable]} != "${addons[secure]}" ]]; then
+	echo "bench-dast: the ZAP add-ons differ between the two scans" >&2
+	exit 1
+fi
 
 commit=$(tar -xOzf "$release/gobreakx-$version-groundtruth.tar.gz" groundtruth.json |
 	python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"])')
@@ -165,9 +196,10 @@ cat >"$out/runs.json" <<EOF
       "version": "$zap_version",
       "digest": "${zap_image#*@}",
       "image": "$zap_image",
-      "config": "API scan of api/openapi.yaml, default policy, organizer API token$target",
+      "config": "API scan of api/openapi.yaml, default policy, the add-ons of the image (-silent: no add-on update or install), organizer API token$target",
       "format": "zap-json",
-      "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I -z <replacer rule: Authorization: Bearer <token>>",
+      "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I --hook zap-hooks.py -z '-silent <replacer rule: Authorization: Bearer <token>>'",
+      "addons": ${addons[vulnerable]},
       "scanRoot": "",
       "durationSeconds": { "vulnerable": ${seconds[vulnerable]}, "secure": ${seconds[secure]} },
       "sarif": { "vulnerable": "zap-vulnerable.json", "secure": "zap-secure.json" }

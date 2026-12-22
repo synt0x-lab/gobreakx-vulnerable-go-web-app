@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -297,6 +298,25 @@ func TestResultsSchema(t *testing.T) {
 	data, err := json.Marshal(res)
 	if err != nil {
 		t.Fatal(err)
+	}
+	validate(t, "../gbx-export/schema/results.schema.json", data)
+}
+
+// TestAddons: the add-ons of runs.json reach the results file unchanged and
+// match the schema.
+func TestAddons(t *testing.T) {
+	g := testGT()
+	addons := []Addon{{ID: "ascanrules", Version: "84.0.0", Status: "release"}, {ID: "graphql", Version: "0.35.0", Status: "alpha"}}
+	tr := score(g, ToolRun{Name: "zap", Class: "dast", Format: "zap-json", Seconds: map[string]float64{"vulnerable": 1}, Addons: addons}, map[string][]finding{})
+	if !slices.Equal(tr.Addons, addons) {
+		t.Fatalf("addons %+v, want %+v", tr.Addons, addons)
+	}
+	data, err := json.Marshal(Results{SchemaVersion: gt.SchemaVersion, Gobreakx: Release{Version: "dev", Commit: "unknown"}, Date: "2026-12-21", MatchPolicy: "test", Tools: []ToolResult{tr}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte(`"addons":[{"id":"ascanrules","version":"84.0.0","status":"release"}`)) {
+		t.Errorf("results JSON %s has no addons array", data)
 	}
 	validate(t, "../gbx-export/schema/results.schema.json", data)
 }

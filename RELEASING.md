@@ -47,8 +47,10 @@ author repository keeps them under `cases/` only.
 
 1. `main` is green, and `task lint test test:cases export
    export:determinism` pass locally.
-2. `CHANGELOG.md`: for a pre-release, `## [Unreleased]` describes it; for a
-   release, rename it to `## [X.Y.Z] - YYYY-MM-DD` and commit. Check the
+2. `CHANGELOG.md`: for a pre-release, `## [Unreleased]` describes it and
+   stays as it is. For a release, `task release:prepare VERSION=v1.0.0`
+   renames it to `## [1.0.0] - <today>` and puts an empty
+   `## [Unreleased]` above it; review and commit the change. Check the
    notes: `task release:notes VERSION=v1.0.0`.
 3. The coverage check of the exporter passes, and every case has its
    README, fix diff and exploit test.
