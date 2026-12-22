@@ -30,6 +30,9 @@ type finding struct {
 	// "rule-map" (the run's reviewed rule→CWE table) or "class-default"
 	// (the tool's class implies it, e.g. CWE-798 for a secret scanner).
 	CWESource string `json:"cweSource,omitempty"`
+	// Claim is what the rule claims about the case it hit (claims.go):
+	// primary, accepted, none or unknown.
+	Claim string `json:"claim,omitempty"`
 	// text is the finding's message and rule text, used to find the module
 	// a dependency finding names.
 	text string

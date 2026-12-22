@@ -185,18 +185,26 @@ tasks:
     cmds:
       - tools/bench-dast.sh {{.VERSION}} {{.BENCH_OUT}}/dast {{.IMAGES}}
 
+  rulemapx:fetch:
+    desc: Download the pinned RuleMapX release (the tools' claimed CWEs) into .tools/rulemapx and verify its signature and files
+    cmds:
+      - tools/rulemapx-fetch.sh .tools/rulemapx
+
   score:dast:
     desc: Score the last DAST run against the ground truth
+    deps: [rulemapx:fetch]
     cmds:
       - >-
         go run -C tools ./gbx-score
         -gt ../{{.DIST}}/release/gobreakx-{{.VERSION}}-groundtruth.tar.gz
         -runs ../{{.BENCH_OUT}}/dast/runs.json
+        -rulemapx ../.tools/rulemapx
         -out ../{{.BENCH_OUT}}/dast/gobreakx-dast-results-{{.VERSION}}-{{.DATE}}.json
         -md ../{{.BENCH_OUT}}/dast/gobreakx-dast-results-{{.VERSION}}-{{.DATE}}.md
 
   score:
     desc: Score the last static run, and the last DAST run if there is one, into one results file
+    deps: [rulemapx:fetch]
     vars:
       DAST_RUNS:
         sh: test -f {{.BENCH_OUT}}/dast/runs.json && echo ",../{{.BENCH_OUT}}/dast/runs.json" || true
@@ -206,6 +214,7 @@ tasks:
         -gt ../{{.DIST}}/release/gobreakx-{{.VERSION}}-groundtruth.tar.gz
         -runs ../{{.BENCH_OUT}}/static/runs.json{{.DAST_RUNS}}
         -noise ../bench/known-noise.yaml
+        -rulemapx ../.tools/rulemapx
         -out ../{{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.json
         -md ../{{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.md
       - cat {{.BENCH_OUT}}/gobreakx-results-{{.VERSION}}-{{.DATE}}.md

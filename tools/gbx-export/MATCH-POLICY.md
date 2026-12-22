@@ -38,7 +38,8 @@ visible.
      rule is mapped by what it detects, never by the case it happens to
      hit, and only when the weakness is unambiguous: the CWE in the tool's
      documentation, or else the CWE of GitHub's CodeQL query for the same
-     weakness.
+     weakness. Where the tool's own source gives a rule a CWE but its report
+     leaves it out, the table has that CWE, taken from RuleMapX.
    - `class-default`: the tool's class implies it: CWE-798 for a secret
      scanner, CWE-1395 for a dependency scanner (`defaultCWE`).
 
@@ -88,6 +89,32 @@ sink. Traps are code that looks suspicious but is safe, in both variants.
 Rates per variant and combined: precision TP/(TP+FP), recall TP/(TP+FN),
 F1, false-positive rate FP/(FP+TN), Youden's J = recall − FPR. A rate whose
 denominator is zero is reported as undefined.
+
+## Claims (not part of the score)
+
+For the tools that [RuleMapX](https://github.com/synt0x-lab/rulemapx) covers, the
+results also say whether the tool **claimed** the case's primary CWE:
+whether a rule that ran, in the version and configuration measured, names
+it in the tool's own source. Claims change no outcome and no metric.
+
+| `claim.result` | Meaning (vulnerable variant, real cases) |
+|---|---|
+| `claimed-found` | claimed, and hit; `foundBy` says whether by a claiming rule (`primary`) or another one |
+| `claimed-not-found` | claimed, missed |
+| `found-other-claim` | not claimed, but the rule that hit claims another CWE of the `accepted` list |
+| `found-without-claim` | not claimed, and the rule that hit claims none of the accepted CWEs |
+| `not-claimed-not-found` | neither |
+| `claim-unknown` | no claim data for the version, the configuration or the rule |
+
+- A source rule counts only for cases in one of its languages.
+- "Not claimed" speaks of the rules RuleMapX has records of. The results
+  name the components it has none of.
+- **A claim is not a promise to find the weakness in any application.** Many
+  Nuclei templates test one published vulnerability of one product.
+  `cveRuleCount` counts the claiming templates that are CVE or CNVD templates
+  by ID or directory; the others can be specific to one product too.
+- The number of claims says how a tool labels its rules. It is no measure
+  of quality, so no rate or ranking is made from it.
 
 The OWASP Benchmark answer keys (`expectedresults-<variant>.csv`) list the
 same cases without locations.

@@ -23,6 +23,12 @@
 # ZAP instance from its API; they go to runs.json (addons: id, version,
 # status) and from there to the results file. Without that list the
 # measurement stops.
+#
+# Nuclei finds the templates and their .nuclei-ignore where the engine
+# looks for them. Mounted anywhere else, it refuses templates with payload
+# files and does not apply the ignore list, so it runs neither its default
+# nor its -dast set. The number of loaded templates is checked after each
+# scan; another number stops the measurement (ADR-0021).
 set -euo pipefail
 
 version=${1:?version}
@@ -37,6 +43,11 @@ nuclei_version=3.11.1
 nuclei_image=projectdiscovery/nuclei:v${nuclei_version}@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
 templates_version=10.5.3
 templates_sha256=6a4b0670b52c5186391ed41bbe26de5f14a682aa7dc37aa9bec6e896accf2be5
+# Templates the engine loads from the intact template directory; update them
+# with the pins above. (RuleMapX counts 11583 for the default set: the engine
+# also counts three global-matchers templates that do not run.)
+templates_default=11586
+templates_dast=54
 images=${3:-}
 release="$repo/dist/release"
 target=""
@@ -89,6 +100,34 @@ wait_up() {
 }
 
 docker compose version >&2
+
+# nuclei_scan <expected templates> <arguments...> runs one Nuclei scan and
+# stops the measurement unless exactly the expected number of templates was
+# loaded and none was refused.
+nuclei_scan() {
+	local want=$1 log loaded refused
+	shift
+	log=$(mktemp)
+	if ! docker run --rm --network "$network" -w /w -v "$out/nuclei:/w:rw" \
+		-v "$templates:/root/nuclei-templates:ro" \
+		-v "$templates/.nuclei-ignore:/root/.config/nuclei/.nuclei-ignore:ro" \
+		"$nuclei_image" -t /root/nuclei-templates -duc -no-color "$@" >"$log" 2>&1; then
+		tail -n 20 "$log" >&2
+		rm -f "$log"
+		echo "bench-dast: nuclei failed" >&2
+		exit 1
+	fi
+	loaded=$(sed -n 's/.*Templates loaded for current scan: \([0-9][0-9]*\).*/\1/p' "$log")
+	refused=$(grep -c 'Could not parse template' "$log" || true)
+	if [[ $loaded != "$want" || $refused != 0 ]]; then
+		grep -m 5 -E 'Could not (parse template|read nuclei-ignore)' "$log" >&2 || true
+		rm -f "$log"
+		echo "bench-dast: nuclei loaded '$loaded' templates and refused $refused, want $want and 0" >&2
+		exit 1
+	fi
+	rm -f "$log"
+	echo "bench-dast: nuclei loaded $loaded templates" >&2
+}
 
 # zap_options returns the ZAP options: -silent (no add-on update or
 # install, see above) and a replacer rule that adds the bearer token to
@@ -160,8 +199,6 @@ PY
 	fi
 
 	echo "bench-dast: nuclei on the $variant build" >&2
-	nuclei=(docker run --rm --network "$network" -w /w -v "$out/nuclei:/w:rw" -v "$templates:/templates:ro"
-		"$nuclei_image" -t /templates -H "Authorization: Bearer $token" -duc -no-color -silent)
 	rm -f "$out/nuclei/"*.jsonl
 	start=$(date +%s.%N)
 	# Values for the path parameters are the examples of api/openapi.yaml.
@@ -169,11 +206,11 @@ PY
 	# so the optional query parameters get one too (q, page, per_page, and
 	# sort, whose example is the attendee list's); X-Signature stays unset,
 	# as a client that does not sign would send it.
-	"${nuclei[@]}" -l /w/openapi.yaml -im openapi -dast \
+	nuclei_scan "$templates_dast" -H "Authorization: Bearer $token" -l /w/openapi.yaml -im openapi -dast \
 		-var org=breakpoint -var eventId=1 -var ticketId=1 -var userId=4 -var name=fuzzing-intro.md \
 		-var q=fuzzing -var page=1 -var per_page=10 -var sort=name \
-		-jsonl -o /w/dast.jsonl >&2
-	"${nuclei[@]}" -u http://app:8080 -jsonl -o /w/default.jsonl >&2
+		-jsonl -o /w/dast.jsonl
+	nuclei_scan "$templates_default" -H "Authorization: Bearer $token" -u http://app:8080 -jsonl -o /w/default.jsonl
 	nuclei_seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
 	# Nuclei writes no file when nothing matched.
 	cat "$out/nuclei/"*.jsonl >"$out/nuclei-$variant.json" 2>/dev/null || true
@@ -203,6 +240,7 @@ cat >"$out/runs.json" <<EOF
       "format": "zap-json",
       "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I --hook zap-hooks.py -z '-silent <replacer rule: Authorization: Bearer <token>>'",
       "addons": ${addons[vulnerable]},
+      "ruleMapX": { "tool": "zap", "toolVersion": "$zap_version", "runs": [ { "run": "openapi", "configuration": "api-scan" } ] },
       "scanRoot": "",
       "durationSeconds": { "vulnerable": ${seconds[vulnerable]}, "secure": ${seconds[secure]} },
       "sarif": { "vulnerable": "zap-vulnerable.json", "secure": "zap-secure.json" }
@@ -213,9 +251,15 @@ cat >"$out/runs.json" <<EOF
       "version": "$nuclei_version",
       "digest": "${nuclei_image#*@}",
       "image": "$nuclei_image",
-      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): DAST templates on the OpenAPI operations, default templates on the base URL; organizer API token$target",
+      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): $templates_dast DAST templates on the OpenAPI operations, $templates_default default templates on the base URL, the templates' .nuclei-ignore applied; organizer API token$target",
       "format": "nuclei-jsonl",
-      "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489], "sqli-error-based": [89], "time-based-sqli": [89] },
+      "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489], "sqli-error-based": [89] },
+      "ruleMapX": {
+        "tool": "nuclei",
+        "toolVersion": "$templates_version",
+        "sources": { "nuclei": "$nuclei_version" },
+        "runs": [ { "run": "openapi", "configuration": "dast" }, { "run": "base-url", "configuration": "default" } ]
+      },
       "command": "nuclei -t <templates> -l openapi.yaml -im openapi -dast -var <path examples and optional query values> -H <token> -jsonl; nuclei -t <templates> -u http://app:8080 -H <token> -jsonl",
       "scanRoot": "",
       "durationSeconds": { "vulnerable": ${nuclei_seconds[vulnerable]}, "secure": ${nuclei_seconds[secure]} },

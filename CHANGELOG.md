@@ -8,6 +8,33 @@ retired.
 
 ## [Unreleased]
 
+The application, the trees and the cases are unchanged from 0.1.5; the
+ground truth differs only in its version and commit and in
+`MATCH-POLICY.md`, which gains a section. Scope, matching and metrics are
+unchanged.
+
+- Results: for gosec, CodeQL, ZAP and Nuclei the results file says whether the
+  tool claims each case's primary CWE in the configuration that ran, and
+  whether it found the case. The claims come from the signed RuleMapX release
+  0.1.0, from the file of the measured version. New optional fields of
+  `results.schema.json`: `tools[].claims`, `cases[].claim` and `claim` on a
+  finding (schema version stays 1). They are not part of the score, and a
+  claim is not a general promise: for Nuclei the results count the claiming
+  templates that are for a single CVE or CNVD entry.
+- Measurement: Nuclei now runs the template sets it is documented to run.
+  The templates were mounted outside the engine's own directory, where it
+  refused 262 templates with payload files and did not apply the templates'
+  ignore list: it loaded 11379 default and 57 DAST templates instead of
+  11586 and 54. A scan that loads another number now stops the measurement.
+  The published Nuclei numbers up to 0.1.5 come from the old set. A local
+  run on the released 0.1.5 gave the same outcome for every case; only the
+  further findings of `time-based-sqli`, a template on the ignore list, on
+  VA-SQLI-01 and VA-SQLI-02 are gone.
+- Measurement: the CWEs that gosec 2.30.0 leaves out of its reports (G116,
+  G121, G710) come from RuleMapX instead of a hand-kept table; the values are
+  the same.
+- The published results up to 0.1.5 stay as they are and carry no claims.
+
 ## [0.1.5] - 2026-12-22
 
 - Measurement: ZAP runs with `-silent`, so `zap-api-scan.py` no longer

@@ -1,7 +1,7 @@
 // Command gbx-score scores scanner SARIF output against the gobreakx ground
 // truth (MATCH-POLICY.md).
 //
-//	gbx-score -gt groundtruth.json -runs runs.json -out results.json -md results.md
+//	gbx-score -gt groundtruth.json -runs runs.json -rulemapx ../.tools/rulemapx -out results.json -md results.md
 //
 // runs.json is written by gbx-bench: per tool its version, digest, command
 // line, run time and one SARIF file per variant.
@@ -53,7 +53,10 @@ type ToolRun struct {
 	// Addons are the add-ons of the scanning instance of a tool built from
 	// add-ons (ZAP: read from its API by tools/zap-hooks.py), so the rule
 	// versions behind the findings are known. Copied to the results as is.
-	Addons   []Addon            `json:"addons,omitempty"`
+	Addons []Addon `json:"addons,omitempty"`
+	// RuleMapX names the claim data that describes this run; absent for a
+	// tool RuleMapX does not cover.
+	RuleMapX *ClaimRef          `json:"ruleMapX,omitempty"`
 	Digest   string             `json:"digest"`
 	Image    string             `json:"image,omitempty"`
 	Config   string             `json:"config,omitempty"`
@@ -61,6 +64,7 @@ type ToolRun struct {
 	ScanRoot string             `json:"scanRoot"`
 	Seconds  map[string]float64 `json:"durationSeconds"`
 	SARIF    map[string]string  `json:"sarif"` // report file per variant, whatever the format
+	claims   *claimSet
 }
 
 func main() {
@@ -69,18 +73,19 @@ func main() {
 	out := flag.String("out", "", "results JSON output")
 	md := flag.String("md", "", "Markdown output (optional)")
 	noise := flag.String("noise", "", "known-noise.yaml: reviewed unclassified findings (optional)")
+	rulemapx := flag.String("rulemapx", "", "directory of the RuleMapX release files (task rulemapx:fetch); required if a run names RuleMapX data")
 	flag.Parse()
 	if *gtPath == "" || *runsPath == "" || *out == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*gtPath, *runsPath, *out, *md, *noise); err != nil {
+	if err := run(*gtPath, *runsPath, *out, *md, *noise, *rulemapx); err != nil {
 		fmt.Fprintln(os.Stderr, "gbx-score:", err)
 		os.Exit(1)
 	}
 }
 
-func run(gtPath, runsPath, out, md, noisePath string) error {
+func run(gtPath, runsPath, out, md, noisePath, rulemapx string) error {
 	noise, err := loadNoise(noisePath)
 	if err != nil {
 		return err
@@ -131,6 +136,17 @@ func run(gtPath, runsPath, out, md, noisePath string) error {
 	}
 	for i, tr := range runs.Tools {
 		base := bases[i]
+		if tr.claims, err = newClaimSet(&tr, rulemapx); err != nil {
+			return err
+		}
+		if tr.claims != nil {
+			if err := addSupplement(&tr, tr.claims.supplement()); err != nil {
+				return err
+			}
+			for _, w := range tr.claims.out.warnings() {
+				fmt.Fprintf(os.Stderr, "gbx-score: %s: %s\n", tr.Name, w)
+			}
+		}
 		findings := map[string][]finding{}
 		for _, v := range gt.Variants {
 			p, ok := tr.SARIF[v]

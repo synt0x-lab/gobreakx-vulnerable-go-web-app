@@ -45,7 +45,10 @@ type ToolResult struct {
 	DefaultCWE []int              `json:"defaultCWE,omitempty"`
 	MinLevel   string             `json:"minLevel,omitempty"`
 	Addons     []Addon            `json:"addons,omitempty"`
-	Cases      []CaseResult       `json:"cases"`
+	// Claims says what the tool's source claims to detect (claims.go);
+	// absent for a tool RuleMapX does not cover.
+	Claims *Claims      `json:"claims,omitempty"`
+	Cases  []CaseResult `json:"cases"`
 	// Metrics count the cases in the tool class's scope; MetricsAll count
 	// every case the tool can be measured on (request tools: every case
 	// with request coordinates), for comparison.
@@ -75,6 +78,8 @@ type CaseResult struct {
 	OutcomeAll map[string]string    `json:"outcomeAllCases,omitempty"`
 	Hits       map[string][]finding `json:"hits,omitempty"`
 	Extra      map[string]int       `json:"extraFindings,omitempty"`
+	Claim      *CaseClaim           `json:"claim,omitempty"`
+	foundBy    string               // strongest claim of the rules that hit the vulnerable variant
 	owasp      []string
 	cwe        int
 	diff       string
@@ -287,14 +292,26 @@ func score(g *gt.GroundTruth, tr ToolRun, findings map[string][]finding) ToolRes
 			switch {
 			case matched >= 0:
 				c := &cases[matched]
+				if tr.claims != nil {
+					f.Claim = tr.claims.ofRule(f.Rule, &g.Cases[matched])
+					if v == gt.Vulnerable {
+						c.foundBy = strongest(c.foundBy, f.Claim)
+					}
+				}
 				if len(c.Hits[v]) == 0 {
 					c.Hits[v] = []finding{f}
 				} else {
 					c.Extra[v]++ // further findings on a hit case count once (rule 3)
 				}
 			case locatedOnly >= 0:
+				if tr.claims != nil {
+					f.Claim = tr.claims.ofRule(f.Rule, &g.Cases[locatedOnly])
+				}
 				res.LocationOnly = append(res.LocationOnly, Located{Variant: v, Case: g.Cases[locatedOnly].ID, finding: f})
 			default:
+				if tr.claims != nil && !tr.claims.known(f.Rule) {
+					f.Claim = claimUnknown
+				}
 				res.Unclassified = append(res.Unclassified, Located{Variant: v, finding: f})
 			}
 		}
@@ -346,6 +363,9 @@ func score(g *gt.GroundTruth, tr ToolRun, findings map[string][]finding) ToolRes
 				}
 			}
 		}
+		if tr.claims != nil {
+			c.Claim = tr.claims.ofCase(&g.Cases[i], c.foundBy, !c.Trap && c.OutcomeAll[gt.Vulnerable] != "NA")
+		}
 		if len(c.Hits) == 0 {
 			c.Hits = nil
 		}
@@ -373,6 +393,9 @@ func score(g *gt.GroundTruth, tr ToolRun, findings map[string][]finding) ToolRes
 	sortLocated(res.LocationOnly)
 	sortLocated(res.Unclassified)
 	res.Cases = cases
+	if tr.claims != nil {
+		res.Claims = tr.claims.summarize(cases)
+	}
 	return res
 }
 
@@ -490,6 +513,7 @@ func markdown(r *Results) string {
 			b.WriteString("\nHits outside the scope: " + strings.Join(outside, "; ") + ".\n")
 		}
 	}
+	b.WriteString(claimsMarkdown(r))
 	b.WriteString("\n## Outside the main numbers\n\n| Tool | Location-only (no CWE) | Unclassified (vuln / secure) | Of these not reviewed |\n|---|---:|---:|---:|\n")
 	for _, t := range r.Tools {
 		uv, us, open := 0, 0, 0

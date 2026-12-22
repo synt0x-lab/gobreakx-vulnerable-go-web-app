@@ -64,7 +64,9 @@
     ruleCWE map now gives both CWE-89, by what they detect (ADR-0018).
     Rehearsal on the released 0.1.0 files and images, 2026-12-16: Nuclei
     3 of 15 (VA-SQLI-01, VA-SQLI-02, VA-MISC-01), no false positive. The
-    published measurement uses the fixed script.
+    published measurement uses the fixed script. Since 0.1.6 the templates'
+    own .nuclei-ignore is applied, which excludes time-based-sqli, so it is
+    no longer in the map (ADR-0021).
 
 - tool: zap
   class: dast

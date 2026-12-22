@@ -47,6 +47,10 @@ func prepareCodeQL(_, cache string) (*toolRun, func(job) error, error) {
 		Config: "bundle query packs, default code-scanning suites (go-code-scanning, javascript-code-scanning)",
 		Command: "codeql database create --db-cluster --language=go,javascript-typescript --source-root . <db>; " +
 			"codeql database analyze <db>/<lang> <lang>-code-scanning.qls --format=sarif-latest (one SARIF run per language)",
+		RuleMapX: &claimRef{
+			Tool: "codeql", ToolVersion: pin.Version, Languages: []string{"go", "javascript", "typescript"},
+			Runs: []claimRun{{Run: "source", Configuration: "code-scanning"}},
+		},
 	}
 	return tr, func(j job) error {
 		db := filepath.Join(work, "db-"+j.variant)

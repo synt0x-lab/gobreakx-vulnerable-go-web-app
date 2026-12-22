@@ -87,6 +87,12 @@ gh run watch
 | `measure` | `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports in `reports` |
 | `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, `gh release upload` of the file, its `.sigstore.json` bundle and the `.md` summary; an existing file is never replaced |
 
+`task score` also downloads the pinned RuleMapX release and checks its
+signature (`tools/rulemapx-fetch.sh`, ADR-0021). When a tool pin changes,
+check that RuleMapX has a file for the new version (otherwise the claims are
+unknown and gosec's missing CWEs are not supplied; `gbx-score` warns), and
+for Nuclei update the expected template numbers in `tools/bench-dast.sh`.
+
 Approve `publish` only after reviewing the results: every unclassified
 finding (the results count the ones not covered by
 `bench/known-noise.yaml`) and every conspicuous result of a tool
