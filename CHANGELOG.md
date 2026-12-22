@@ -8,6 +8,8 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
 The application, the trees and the cases are unchanged from 0.1.5; the
 ground truth differs only in its version and commit and in
 `MATCH-POLICY.md`, which gains a section. Scope, matching and metrics are
