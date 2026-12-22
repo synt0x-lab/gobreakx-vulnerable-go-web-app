@@ -281,7 +281,16 @@ tasks:
       - >-
         labels=$(docker inspect --format '{{"{{"}}index .Config.Labels "org.opencontainers.image.version"{{"}}"}} {{"{{"}}index .Config.Labels "org.opencontainers.image.revision"{{"}}"}}' {{.REF}}) &&
         test "$labels" = "{{.VERSION}} {{.REVISION}}" || { echo "{{.REF}} has the labels '$labels'"; exit 1; }
-      - docker push {{.REF}}
+      # ghcr.io sometimes answers "unknown blob" for the second image, right
+      # after the first one with the same layers was pushed. Pushing the same
+      # image again is safe; a lasting error still fails.
+      - >-
+        for i in 1 2 3; do
+        docker push {{.REF}} && break;
+        test "$i" -lt 3 || exit 1;
+        echo "pushing {{.REF}} failed, trying again" >&2;
+        sleep $((i * 10));
+        done
       # The digest the registry stores; everything after this refers to it.
       - >-
         digest=$(docker inspect --format '{{"{{"}}range .RepoDigests{{"}}"}}{{"{{"}}println .{{"}}"}}{{"{{"}}end{{"}}"}}' {{.REF}}
