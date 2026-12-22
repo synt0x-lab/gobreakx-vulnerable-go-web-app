@@ -132,7 +132,10 @@ for variant in vulnerable secure; do
 	rm -f "$out/zap/zap-addons.json"
 	start=$(date +%s.%N)
 	# Exit codes 1 and 2 only report alerts.
-	docker run --rm --network "$network" \
+	# Python must not cache the hook's bytecode: __pycache__ would belong to
+	# the container's user, and the cleanup below could not delete it where
+	# that is not the user running this script (GitHub's runners).
+	docker run --rm --network "$network" -e PYTHONDONTWRITEBYTECODE=1 \
 		-v "$out/zap:/zap/wrk:rw" \
 		"$zap_image" zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi \
 		-O http://app:8080 -J "zap-$variant.json" -I --hook /zap/wrk/zap-hooks.py -z "$(zap_options "$token")" >&2 || {
