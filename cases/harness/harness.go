@@ -43,6 +43,9 @@ type Env struct {
 	OpsURL  string
 	DataDir string
 	DB      *sql.DB
+	// Routes are the registered patterns with their policies, for example
+	// "GET /api/v1/me user".
+	Routes []string
 	// Mail holds the e-mail the application sent.
 	Mail *mail.Memory
 	// Log holds the access log.
@@ -136,6 +139,7 @@ func Start(t *testing.T, opts ...Option) *Env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = a.Close() })
+	env.Routes = a.Routes.Policies()
 	wctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { a.Jobs.Work(wctx, 50*time.Millisecond); close(done) }()

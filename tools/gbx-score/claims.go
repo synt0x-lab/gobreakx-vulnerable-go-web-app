@@ -20,7 +20,7 @@ import (
 
 // Claims: did the tool claim a case's primary CWE in the configuration that
 // ran, and did it find the case? The claims come from the RuleMapX file of
-// the measured tool version (ADR-0021, MATCH-POLICY.md "Claims"). They are
+// the measured tool version (MATCH-POLICY.md "Claims"). They are
 // reported next to the score and never change it.
 
 // ClaimRef says which RuleMapX data describes a tool run. The bench runners

@@ -8,8 +8,18 @@ import (
 	"net/http"
 )
 
-// JSON writes v as a JSON response.
+// NoStore keeps a response out of the browser's and any proxy's cache,
+// unless the handler has already set a Cache-Control of its own.
+func NoStore(w http.ResponseWriter) {
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+}
+
+// JSON writes v as a JSON response. Most responses hold data of the
+// signed-in user, so they are not stored (NoStore).
 func JSON(w http.ResponseWriter, status int, v any) {
+	NoStore(w)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(v); err != nil {

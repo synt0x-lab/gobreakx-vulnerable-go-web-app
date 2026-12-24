@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Downloads the pinned RuleMapX release (which rule of which tool version
 # claims which CWE, https://github.com/synt0x-lab/rulemapx) into a
-# directory and checks it (ADR-0021):
+# directory and checks it:
 #
 #   tools/rulemapx-fetch.sh .tools/rulemapx
 #

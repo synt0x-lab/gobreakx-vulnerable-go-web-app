@@ -1,5 +1,5 @@
 # Measurement of a published release (RELEASING.md, "The baseline
-# measurement"; ADR-0019). The maintainer starts it by hand from main with
+# measurement"). The maintainer starts it by hand from main with
 # the version to measure; nobody else can, and nothing starts it on a
 # schedule or an event.
 #

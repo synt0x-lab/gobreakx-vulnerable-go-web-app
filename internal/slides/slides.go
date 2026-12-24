@@ -148,6 +148,7 @@ func serve(w http.ResponseWriter, r *http.Request, name string, f *os.File) {
 		httpx.Error(w, http.StatusNotFound)
 		return
 	}
+	httpx.NoStore(w)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)}))
 	http.ServeContent(w, r, "", info.ModTime(), f)

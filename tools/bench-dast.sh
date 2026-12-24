@@ -28,7 +28,7 @@
 # looks for them. Mounted anywhere else, it refuses templates with payload
 # files and does not apply the ignore list, so it runs neither its default
 # nor its -dast set. The number of loaded templates is checked after each
-# scan; another number stops the measurement (ADR-0021).
+# scan; another number stops the measurement.
 set -euo pipefail
 
 version=${1:?version}

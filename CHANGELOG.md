@@ -8,6 +8,19 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-24
+
+- Fixed in both builds: the API's JSON responses, slide downloads, the
+  ticket sales report and the backup files are now sent with
+  `Cache-Control: no-store`. Before, a browser could keep them on disk,
+  including the administrators' backup with its password hashes. The public
+  event list is still cached with its ETag. This was a mistake of ours,
+  not one of the cases.
+- The cases, their markers and the scoring are unchanged. Some line numbers
+  in the ground truth moved with the code.
+- Comments and documents no longer refer to internal documents that are not
+  in this repository.
+
 ## [0.1.6] - 2026-12-22
 
 The application, the trees and the cases are unchanged from 0.1.5; the

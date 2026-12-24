@@ -62,6 +62,7 @@ func (h *Handler) GetReport(w http.ResponseWriter, r *http.Request, _ string) {
 		httpx.Internal(w, r, err)
 		return
 	}
+	httpx.NoStore(w)
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="ticket-sales.csv"`)
 	_, _ = w.Write([]byte(rep.Body))

@@ -60,9 +60,9 @@ type toolRun struct {
 	history bool
 }
 
-// claimRef names the RuleMapX file and configuration that describe the run
-// (ADR-0021). gbx-score takes the tool's claims from it, and the CWEs the
-// tool leaves out of its findings.
+// claimRef names the RuleMapX file and configuration that describe the run.
+// gbx-score takes the tool's claims from it, and the CWEs the tool leaves
+// out of its findings.
 type claimRef struct {
 	Tool        string     `json:"tool"`
 	ToolVersion string     `json:"toolVersion"`

@@ -74,7 +74,7 @@ git push origin v1.0.0
 ## The baseline measurement
 
 A published measurement always measures a published release, in the
-results workflow (`.github/workflows/results.yml`, ADR-0019). Start it from
+results workflow (`.github/workflows/results.yml`). Start it from
 `main` with the version:
 
 ```sh
@@ -88,7 +88,7 @@ gh run watch
 | `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, `gh release upload` of the file, its `.sigstore.json` bundle and the `.md` summary; an existing file is never replaced |
 
 `task score` also downloads the pinned RuleMapX release and checks its
-signature (`tools/rulemapx-fetch.sh`, ADR-0021). When a tool pin changes,
+signature (`tools/rulemapx-fetch.sh`). When a tool pin changes,
 check that RuleMapX has a file for the new version (otherwise the claims are
 unknown and gosec's missing CWEs are not supplied; `gbx-score` warns), and
 for Nuclei update the expected template numbers in `tools/bench-dast.sh`.

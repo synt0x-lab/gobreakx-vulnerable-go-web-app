@@ -121,6 +121,7 @@ type Handler struct {
 func New(db *sql.DB) *Handler { return &Handler{db: db, q: store.New(db)} }
 
 func write(w http.ResponseWriter, r *http.Request, name string, items []Item) {
+	httpx.NoStore(w)
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	if err := gob.NewEncoder(w).Encode(Archive{Version: Version, Created: time.Now().UTC(), Items: items}); err != nil {
