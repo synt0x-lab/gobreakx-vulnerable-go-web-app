@@ -8,6 +8,10 @@ retired.
 
 ## [Unreleased]
 
+- Fixed in both builds: the address filter for outbound requests now also
+  refuses special-purpose networks, such as reserved and documentation
+  ranges and IPv6 addresses that embed an IPv4 address.
+
 ## [0.1.7] - 2026-12-24
 
 - Fixed in both builds: the API's JSON responses, slide downloads, the
