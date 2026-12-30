@@ -1,4 +1,4 @@
-// Command gbx-score scores scanner SARIF output against the gobreakx ground
+// Command gbx-score scores scanner SARIF output against the GoBreakX ground
 // truth (MATCH-POLICY.md).
 //
 //	gbx-score -gt groundtruth.json -runs runs.json -rulemapx ../.tools/rulemapx -out results.json -md results.md

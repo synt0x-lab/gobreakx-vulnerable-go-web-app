@@ -1,6 +1,6 @@
 # Security policy
 
-gobreakx is insecure on purpose, so this policy is a little unusual.
+GoBreakX is insecure on purpose, so this policy is a little unusual.
 
 ## What is not a security issue
 
@@ -23,7 +23,7 @@ Please report these privately:
   working without the printed token;
 - the exported source trees or the released images giving a case away
   (comments, names, files) or containing a real secret;
-- a weakness in gobreakx's own tooling (`tools/`) or in the release
+- a weakness in GoBreakX's own tooling (`tools/`) or in the release
   process: the published files, images, signatures and SBOMs.
 
 ## Reporting

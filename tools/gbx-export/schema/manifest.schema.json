@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://synt0x.com/schemas/gobreakx/manifest-1.json",
-  "title": "gobreakx site package manifest",
+  "title": "GoBreakX site package manifest",
   "type": "object",
   "required": ["schemaVersion", "version", "commit", "cweVersion", "asvsVersion", "date"],
   "additionalProperties": false,

@@ -2,7 +2,7 @@
 # golangci-lint at exact versions (verified by the Go checksum database),
 # optionally pnpm and Node.js. Third-party actions are pinned by commit SHA.
 name: Setup
-description: Toolchain for gobreakx CI jobs
+description: Toolchain for GoBreakX CI jobs
 
 inputs:
   web:

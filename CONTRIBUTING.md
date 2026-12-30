@@ -1,4 +1,4 @@
-# Contributing to gobreakx
+# Contributing to GoBreakX
 
 Thank you for your interest. The most useful contribution is a **new
 case**: a weakness, or a trap that looks like one, with an exploit test that
@@ -6,7 +6,7 @@ proves it. Bug reports for the tooling and the scoring are welcome too.
 
 ## Licence
 
-gobreakx is licensed under the [Apache License 2.0](LICENSE). There is no
+GoBreakX is licensed under the [Apache License 2.0](LICENSE). There is no
 contributor licence agreement: by submitting a contribution you license it
 under the Apache License 2.0, as its section 5 says. Only submit work you
 have the right to submit.

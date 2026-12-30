@@ -95,7 +95,7 @@ export function App() {
         </span>
       </header>
       <main>{content}</main>
-      <footer>gobreakx · a training application</footer>
+      <footer>GoBreakX · a training application</footer>
     </div>
   );
 }

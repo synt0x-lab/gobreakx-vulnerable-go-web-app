@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to gobreakx are listed here. The format follows
+All notable changes to GoBreakX are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). A case ID is never
 reused; a retired case keeps its ID and says in which version it was

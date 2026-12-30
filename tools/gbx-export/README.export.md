@@ -1,4 +1,4 @@
-# gobreakx
+# GoBreakX
 
 Breakpoint Events — a small event and ticketing platform for meetups and
 conferences, written in Go.

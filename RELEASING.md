@@ -1,4 +1,4 @@
-# Releasing gobreakx
+# Releasing GoBreakX
 
 Only the maintainer tags a release. The release workflow
 (`.github/workflows/release.yml`) runs for a pushed tag and does the rest.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://synt0x.com/schemas/gobreakx/groundtruth-1.json",
-  "title": "gobreakx ground truth",
+  "title": "GoBreakX ground truth",
   "description": "Cases with resolved locations in the vulnerable and the secure tree. A finding is matched by MATCH-POLICY.md.",
   "type": "object",
   "required": ["schemaVersion", "version", "commit", "cases"],

@@ -46,5 +46,5 @@ pattern := "%" + likeEscaper.Replace(term) + "%"
 rows, err := h.db.QueryContext(ctx, "… AND title LIKE ? …", u.OrgID, pattern)
 ```
 
-Static queries in gobreakx use sqlc; hand-written dynamic queries must still
+Static queries in GoBreakX use sqlc; hand-written dynamic queries must still
 use placeholders for every value. ASVS 5.0 requirement 1.2.4.

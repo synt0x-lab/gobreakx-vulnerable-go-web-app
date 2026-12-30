@@ -25,7 +25,7 @@ import (
 )
 
 const warning = `
-  gobreakx is a training application. Do not expose it to a network or the
+  GoBreakX is a training application. Do not expose it to a network or the
   internet. It listens on the loopback interface unless started with
   -allow-remote.
 `

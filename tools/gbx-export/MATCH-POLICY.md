@@ -1,6 +1,6 @@
-# gobreakx match policy
+# GoBreakX match policy
 
-This file explains how a scanner finding is matched against the gobreakx
+This file explains how a scanner finding is matched against the GoBreakX
 ground truth (`groundtruth.json`). `gbx-score` implements these rules.
 
 ## Scope

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://synt0x.com/schemas/gobreakx/case-1.json",
-  "title": "gobreakx case (site package cases/<id>.json)",
+  "title": "GoBreakX case (site package cases/<id>.json)",
   "type": "object",
   "required": ["id", "title", "summary", "status", "trap", "owasp", "cwe", "asvs", "difficulty", "detectableBy", "links", "hints", "locations"],
   "additionalProperties": false,

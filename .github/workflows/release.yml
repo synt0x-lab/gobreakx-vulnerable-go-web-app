@@ -11,7 +11,7 @@
 #   publish  signs SHA256SUMS of every file, attests the files' provenance
 #            and creates the GitHub release with the changelog section.
 #
-# This workflow builds gobreakx; it contains no deliberately vulnerable
+# This workflow builds GoBreakX; it contains no deliberately vulnerable
 # step. The workflows of the cases live under cases/ and only in the
 # exported trees. Third-party actions are pinned by commit SHA, and every
 # job's token has only the permissions it needs.
@@ -184,7 +184,7 @@ jobs:
         run: |
           prerelease=()
           if [ "$PRERELEASE" = "true" ]; then prerelease=(--prerelease); fi
-          gh release create "$VERSION" --verify-tag --title "gobreakx $VERSION" \
+          gh release create "$VERSION" --verify-tag --title "GoBreakX $VERSION" \
             --notes-file bin/release/notes.md "${prerelease[@]}" bin/release/assets/*
         env:
           GH_TOKEN: ${{ github.token }}

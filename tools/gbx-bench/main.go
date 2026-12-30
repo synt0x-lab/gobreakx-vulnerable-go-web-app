@@ -266,7 +266,7 @@ func run(repo, release, version, out string, tools []string) error {
 	}
 	r := runs{Version: version, Commit: g.Commit, Date: time.Now().UTC().Format(time.DateOnly)}
 	// The scan directory is outside the repository, so no .gitignore of the
-	// author tree applies, and its path names neither the variant nor gobreakx's
+	// author tree applies, and its path names neither the variant nor GoBreakX's
 	// own tooling.
 	work := filepath.Join(os.TempDir(), "gbx-scan")
 	scanRoot := filepath.Join(work, "gobreakx-"+version)

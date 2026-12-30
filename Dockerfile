@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Breakpoint Events (gobreakx) application image.
+# Breakpoint Events (GoBreakX) application image.
 #
 #   docker build -t gobreakx:dev .
 #   docker build -t gobreakx:dev-secure --build-arg TAGS=secure .

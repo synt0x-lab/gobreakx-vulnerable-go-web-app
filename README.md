@@ -1,6 +1,6 @@
-# gobreakx — insecure, vulnerable Go web app
+# GoBreakX — insecure, vulnerable Go web app
 
-gobreakx is a deliberately insecure, vulnerable Go (golang) web application
+GoBreakX is a deliberately insecure, vulnerable Go (golang) web application
 for security training and SAST/DAST benchmarking, with a secure twin build
 and machine-readable ground truth. Every case has an exploit test that
 succeeds against the vulnerable build and fails against the secure one.
@@ -130,7 +130,7 @@ task lint test test:cases
 ## Contributing, security, licence
 
 New cases are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). A weakness
-nobody planted is a contribution too. Problems with gobreakx's own tooling,
+nobody planted is a contribution too. Problems with GoBreakX's own tooling,
 the secure build or the release are security issues:
 [SECURITY.md](SECURITY.md).
 

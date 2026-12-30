@@ -24,7 +24,7 @@ type Results struct {
 	Tools         []ToolResult `json:"tools"`
 }
 
-// Release identifies the measured gobreakx release.
+// Release identifies the measured GoBreakX release.
 type Release struct {
 	Version string `json:"version"`
 	Commit  string `json:"commit"`

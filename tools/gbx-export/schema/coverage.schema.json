@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://synt0x.com/schemas/gobreakx/coverage-1.json",
-  "title": "gobreakx coverage table (OWASP category x difficulty x detector class)",
+  "title": "GoBreakX coverage table (OWASP category x difficulty x detector class)",
   "type": "object",
   "required": ["real", "trapsByOwasp"],
   "additionalProperties": false,

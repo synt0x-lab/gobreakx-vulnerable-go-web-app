@@ -1,4 +1,4 @@
-# CI of the author repository. It checks gobreakx's own
+# CI of the author repository. It checks GoBreakX's own
 # code and its two exported builds. No deliberately vulnerable workflow ever
 # lives in this directory: SDLC cases are stored under cases/ and only placed
 # into the exported trees, which are never pushed with Actions enabled.
