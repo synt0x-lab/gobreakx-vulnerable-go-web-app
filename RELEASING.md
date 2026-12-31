@@ -18,6 +18,9 @@ Only the maintainer tags a release. The release workflow
 - A tag is never moved or reused. A flawed release is followed by the next
   number: images may already be in the registry and signatures in the
   public Rekor log.
+- From v0.1.8 on, a published release is immutable: its files and its tag
+  cannot change. Every file must be in the release when it is published;
+  what is made later, such as a measurement, gets a release of its own.
 - Case IDs are never reused. A retired case keeps its ID, `status: retired`
   and `retiredIn`, so results of older versions stay comparable.
 
@@ -37,7 +40,10 @@ Only the maintainer tags a release. The release workflow
 6. Enable private vulnerability reporting ([SECURITY.md](SECURITY.md)).
 7. Environments → `results`, deployable from the branch `main` only, with
    the maintainer as required reviewer: the results workflow signs and
-   attaches a measurement only after this approval.
+   publishes a measurement only after this approval.
+8. General → Releases: *Enable release immutability*. It applies to releases
+   published afterwards, and is why `results.yml` creates a release of its
+   own for each measurement.
 
 The exported trees contain deliberately vulnerable GitHub Actions
 workflows. They are never pushed to a repository with Actions enabled; the
@@ -84,8 +90,22 @@ gh run watch
 
 | Job | What it does |
 |---|---|
-| `measure` | `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports in `reports` |
-| `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, `gh release upload` of the file, its `.sigstore.json` bundle and the `.md` summary; an existing file is never replaced |
+| `measure` | stops if a measurement of this version is already published for the day; `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports in `reports` |
+| `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, the signed files as the artifact `results-signed`; then `tools/results-release.sh` creates the release `results-v1.0.0-<date>` with the file, its `.sigstore.json` bundle and the `.md` summary; an existing tag or release is never replaced |
+
+The tag of a measurement's release points to the commit of `main` that the
+workflow ran on, and the release is not marked as the latest one. The
+measurements of v0.1.1 to v0.1.7 are in the measured releases themselves.
+
+Do not change `.github/workflows` on `main` between the start of the run and
+the end of `publish`: after such a change GitHub does not let the workflow's
+token create the release. The signed files can still be published by hand,
+with a `gh` login that may change workflows:
+
+```sh
+gh run download <run> -n results-signed -D bin/results
+tools/results-release.sh create v1.0.0 bin/results/gobreakx-results-1.0.0-<date>.json <commit of the run>
+```
 
 `task score` also downloads the pinned RuleMapX release and checks its
 signature (`tools/rulemapx-fetch.sh`). When a tool pin changes,
@@ -97,7 +117,7 @@ Approve `publish` only after reviewing the results: every unclassified
 finding (the results count the ones not covered by
 `bench/known-noise.yaml`) and every conspicuous result of a tool
 (`bench/tool-review.yaml`: a broken run is fixed first, a real result
-gets its reason). Reject it otherwise; nothing is signed or attached.
+gets its reason). Reject it otherwise; nothing is signed or published.
 
 The same steps run locally for development; their results are never
 published:
@@ -124,10 +144,12 @@ cosign verify ghcr.io/synt0x-lab/gobreakx@sha256:<digest from images_1.0.0.txt> 
 ## Verifying a results file
 
 A results file is signed by the results workflow on `main`, not by the
-release workflow. Check the signature, then that the file belongs to the
-release you have verified above:
+release workflow. It is in the release `results-v1.0.0-<date>`; up to v0.1.7
+it is in the measured release itself. Check the signature, then that the file
+belongs to the release you have verified above:
 
 ```sh
+gh release download results-v1.0.0-<date> --repo synt0x-lab/gobreakx-vulnerable-go-web-app
 f=gobreakx-results-1.0.0-<date>.json
 cosign verify-blob --bundle "$f.sigstore.json" \
   --certificate-identity="https://github.com/synt0x-lab/gobreakx-vulnerable-go-web-app/.github/workflows/results.yml@refs/heads/main" \

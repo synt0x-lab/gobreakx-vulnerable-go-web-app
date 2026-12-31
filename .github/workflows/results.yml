@@ -3,7 +3,8 @@
 # the version to measure; nobody else can, and nothing starts it on a
 # schedule or an event.
 #
-#   measure  downloads the release files and checks the SHA256SUMS
+#   measure  stops if this version's measurement of today is already
+#            published; downloads the release files and checks the SHA256SUMS
 #            signature of the release workflow for that tag, pulls the
 #            released images by digest after checking their signatures,
 #            runs every pinned scanner (task bench, task bench:dast) and
@@ -11,8 +12,10 @@
 #            a workflow artifact; the summary shows the results.
 #   publish  after the maintainer's approval in the environment `results`
 #            (the review of the unclassified findings), signs the results
-#            file (cosign sign-blob, keyless) and attaches it with its
-#            bundle and the Markdown summary to the release.
+#            file (cosign sign-blob, keyless) and publishes it with its
+#            bundle and the Markdown summary as a GitHub release of its own,
+#            results-<version>-<date> (tools/results-release.sh). The signed
+#            files are a workflow artifact too.
 #
 # The measured files are the released ones, not a new export, so an older
 # version can be measured again with newer tool pins. The signer identity
@@ -56,6 +59,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Not published yet
+        # The date of the results file is the day on which the measurement
+        # ends, so publish checks again.
+        run: tools/results-release.sh check "$TAG" "$(date -u +%F)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GBX_REPO: ${{ github.repository }}
       - uses: ./.github/actions/setup
       - name: No Go problem matcher for scanner output
         # setup-go turns "<file>.go:<line>: <message>" lines into error
@@ -95,13 +105,13 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Sign and attach the results
+    name: Sign and publish the results
     needs: [measure]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: results
     permissions:
-      contents: write # attach files to the release
+      contents: write # create the release of the results
       id-token: write # keyless signing (Sigstore)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,12 +133,20 @@ jobs:
           --certificate-oidc-issuer=https://token.actions.githubusercontent.com"
         env:
           FILE: ${{ needs.measure.outputs.file }}
-      - name: Attach to the release
-        # No --clobber: a published results file is never replaced; a new
+      - name: Keep the signed files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-signed
+          path: bin/results/
+          if-no-files-found: error
+          overwrite: true # when the job is run again
+          retention-days: 30
+      - name: Publish as a release
+        # A release of its own: the measured release is immutable and takes
+        # no more files. Published results are never replaced; a new
         # measurement on another day has another name.
-        run: |
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
-            "bin/results/$FILE" "bin/results/$FILE.sigstore.json" "bin/results/${FILE%.json}.md"
+        run: tools/results-release.sh create "$TAG" "bin/results/$FILE" "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
+          GBX_REPO: ${{ github.repository }}
           FILE: ${{ needs.measure.outputs.file }}

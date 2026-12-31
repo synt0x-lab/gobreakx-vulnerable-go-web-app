@@ -7,8 +7,8 @@
 #
 # 1. SHA256SUMS and its Sigstore bundle; the bundle must verify for the
 #    release workflow of that tag (keyless, GitHub Actions OIDC).
-# 2. Every file SHA256SUMS lists, checked against it. Files attached to the
-#    release later (results files) are not downloaded.
+# 2. Every file SHA256SUMS lists, checked against it. Other files of the
+#    release (up to v0.1.7 its results files) are not downloaded.
 # 3. The images of images_<version>.txt: each signature must verify for the
 #    same identity, then the image is pulled by digest.
 #

@@ -8,6 +8,9 @@ retired.
 
 ## [Unreleased]
 
+- Results: a signed measurement is now published as a release of its own,
+  `results-<version>-<date>`. Up to v0.1.7 it is in the measured release.
+
 ## [0.1.8] - 2026-12-31
 
 - Fixed in both builds: the address filter for outbound requests now also
