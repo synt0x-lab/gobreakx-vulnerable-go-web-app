@@ -1,7 +1,13 @@
 # Added to deploy/compose.yaml by tools/bench-dast.sh, for both builds: the
 # scanners reach the application under this address, so it is the one that
-# the application has as its public URL.
+# the application has as its public URL, and the one that single sign-on
+# uses. BENCH_DEX_CONFIG is deploy/dex/config.yaml with this address.
 services:
   app:
     environment:
       GBX_BASE_URL: http://app:8080
+      GBX_OIDC_ISSUER: http://app:8080/dex
+      GBX_OIDC_REDIRECT_URL: http://app:8080/auth/oidc/callback
+
+  dex:
+    volumes: ["${BENCH_DEX_CONFIG:?}:/etc/dex/config.yaml:ro"]

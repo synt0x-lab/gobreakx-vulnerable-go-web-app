@@ -88,9 +88,13 @@ if [[ ! -d $templates ]]; then
 	mkdir -p "$templates"
 	tar -xzf "$archive" -C "$templates" --strip-components=1
 fi
-# The OpenAPI file names the server as localhost; inside the network the
-# application is http://app:8080.
+# The OpenAPI file and the configuration of the OpenID Connect provider name
+# the server as localhost; inside the network the application is
+# http://app:8080.
 sed 's#url: http://localhost:8080#url: http://app:8080#' "$tree/api/openapi.yaml" >"$out/nuclei/openapi.yaml"
+export BENCH_DEX_CONFIG="$out/dex.yaml" # used by tools/bench-dast.compose.yaml
+sed "s#http://localhost:8080#http://$app_host#g" "$tree/deploy/dex/config.yaml" >"$BENCH_DEX_CONFIG"
+chmod 0644 "$BENCH_DEX_CONFIG" # Dex reads it as its own user
 
 declare -A seconds nuclei_seconds addons
 
@@ -139,10 +143,12 @@ PY
 
 # check_target <variant> <token> stops the measurement unless the
 # application answers the scanners' requests: from their network, under the
-# address that they get, without and with the API token.
+# address that they get, without and with the API token, and single sign-on
+# leads to the provider under the same address. The provider may still be
+# starting, so that request is repeated for up to 30 seconds.
 check_target() {
 	if ! docker run --rm -i --network "$network" --entrypoint python3 "$zap_image" - "http://$app_host" "$2" >&2 <<'PY'; then
-import sys, urllib.error, urllib.request
+import http.client, sys, time, urllib.error, urllib.request
 
 base, token = sys.argv[1:]
 for path, headers in (("/", {}), ("/api/v1/events", {}), ("/api/v1/me", {"Authorization": "Bearer " + token})):
@@ -154,6 +160,21 @@ for path, headers in (("/", {}), ("/api/v1/events", {}), ("/api/v1/me", {"Author
         sys.exit("bench-dast: GET %s%s: %s" % (base, path, e))
     if status != 200:
         sys.exit("bench-dast: GET %s%s: HTTP %d, want 200" % (base, path, status))
+
+deadline = time.monotonic() + 30
+while True:
+    try:
+        c = http.client.HTTPConnection(base.removeprefix("http://"), timeout=10)
+        c.request("GET", "/auth/oidc/login")  # http.client follows no redirect
+        r = c.getresponse()
+    except (OSError, http.client.HTTPException) as e:
+        sys.exit("bench-dast: GET %s/auth/oidc/login: %s" % (base, e))
+    location = r.getheader("Location", "")
+    if r.status == 302 and location.startswith(base + "/dex/"):
+        break
+    if r.status < 500 or time.monotonic() > deadline:
+        sys.exit("bench-dast: GET %s/auth/oidc/login: HTTP %d to %r, want 302 to %s/dex/" % (base, r.status, location.split("?")[0], base))
+    time.sleep(1)
 PY
 		echo "bench-dast: the $1 build does not answer the scanners at http://$app_host; nothing was measured" >&2
 		exit 1
