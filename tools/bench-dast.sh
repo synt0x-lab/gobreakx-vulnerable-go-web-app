@@ -35,6 +35,12 @@
 # files and does not apply the ignore list, so it runs neither its default
 # nor its -dast set. The number of loaded templates is checked after each
 # scan; another number stops the measurement.
+#
+# Some templates call outside addresses, which this network does not
+# resolve. By default Nuclei can take that for an error of the application
+# and then drop it from the rest of the scan; -no-mhe turns this off. The
+# measurement stops if a scan drops the application or does not run to its
+# end. The logs of the four scans stay in the output directory.
 set -euo pipefail
 
 version=${1:?version}
@@ -76,7 +82,7 @@ compose=(docker compose -f "$tree/deploy/compose.yaml" -f "$repo/tools/bench-das
 network=gobreakx_internal
 app_host=app:8080
 mkdir -p "$out/zap" "$out/nuclei"
-rm -f "$out/runs.json" # a stopped measurement leaves none
+rm -f "$out/runs.json" "$out"/nuclei-*.log # a stopped measurement leaves no runs.json
 chmod 0777 "$out/zap" "$out/nuclei" # the containers write as their own users
 
 templates="$repo/.tools/nuclei-templates-$templates_version"
@@ -183,32 +189,41 @@ PY
 
 docker compose version >&2
 
-# nuclei_scan <expected templates> <arguments...> runs one Nuclei scan and
-# stops the measurement unless exactly the expected number of templates was
-# loaded and none was refused.
+# nuclei_scan <name> <expected templates> <arguments...> runs one Nuclei
+# scan and keeps its log, without the token, as nuclei-<variant>-<name>.log.
+# It stops the measurement unless exactly the expected number of templates
+# was loaded, none was refused, the application was not dropped from the
+# scan and the scan ran to its end.
 nuclei_scan() {
-	local want=$1 log loaded refused
-	shift
-	log=$(mktemp)
+	local want=$2 log="$out/nuclei-$variant-$1.log" loaded refused
+	shift 2
 	if ! docker run --rm --network "$network" -w /w -v "$out/nuclei:/w:rw" \
 		-v "$templates:/root/nuclei-templates:ro" \
 		-v "$templates/.nuclei-ignore:/root/.config/nuclei/.nuclei-ignore:ro" \
-		"$nuclei_image" -t /root/nuclei-templates -duc -no-color "$@" >"$log" 2>&1; then
+		"$nuclei_image" -t /root/nuclei-templates -duc -no-color -no-mhe "$@" 2>&1 |
+		sed "s/$token/<token>/g" >"$log"; then
 		tail -n 20 "$log" >&2
-		rm -f "$log"
-		echo "bench-dast: nuclei failed" >&2
+		echo "bench-dast: nuclei failed ($log)" >&2
 		exit 1
 	fi
 	loaded=$(sed -n 's/.*Templates loaded for current scan: \([0-9][0-9]*\).*/\1/p' "$log")
 	refused=$(grep -c 'Could not parse template' "$log" || true)
 	if [[ $loaded != "$want" || $refused != 0 ]]; then
 		grep -m 5 -E 'Could not (parse template|read nuclei-ignore)' "$log" >&2 || true
-		rm -f "$log"
-		echo "bench-dast: nuclei loaded '$loaded' templates and refused $refused, want $want and 0" >&2
+		echo "bench-dast: nuclei loaded '$loaded' templates and refused $refused, want $want and 0 ($log)" >&2
 		exit 1
 	fi
-	rm -f "$log"
+	if grep -m 5 -F "Skipped $app_host " "$log" >&2; then
+		echo "bench-dast: nuclei stopped scanning $app_host before the end ($log)" >&2
+		exit 1
+	fi
+	if ! grep -q 'Scan completed' "$log"; then
+		tail -n 20 "$log" >&2
+		echo "bench-dast: the nuclei log does not say that the scan completed ($log)" >&2
+		exit 1
+	fi
 	echo "bench-dast: nuclei loaded $loaded templates" >&2
+	grep -E 'Scan completed|HTTP connections' "$log" >&2
 }
 
 # zap_options returns the ZAP options: -silent (no add-on update or
@@ -283,11 +298,11 @@ PY
 	# so the optional query parameters get one too (q, page, per_page, and
 	# sort, whose example is the attendee list's); X-Signature stays unset,
 	# as a client that does not sign would send it.
-	nuclei_scan "$templates_dast" -H "Authorization: Bearer $token" -l /w/openapi.yaml -im openapi -dast \
+	nuclei_scan dast "$templates_dast" -H "Authorization: Bearer $token" -l /w/openapi.yaml -im openapi -dast \
 		-var org=breakpoint -var eventId=1 -var ticketId=1 -var userId=4 -var name=fuzzing-intro.md \
 		-var q=fuzzing -var page=1 -var per_page=10 -var sort=name \
 		-jsonl -o /w/dast.jsonl
-	nuclei_scan "$templates_default" -H "Authorization: Bearer $token" -u http://app:8080 -jsonl -o /w/default.jsonl
+	nuclei_scan default "$templates_default" -H "Authorization: Bearer $token" -u http://app:8080 -jsonl -o /w/default.jsonl
 	nuclei_seconds[$variant]=$(python3 -c "import sys; print(round(float(sys.argv[2]) - float(sys.argv[1]), 1))" "$start" "$(date +%s.%N)")
 	# Nuclei writes no file when nothing matched.
 	cat "$out/nuclei/"*.jsonl >"$out/nuclei-$variant.json" 2>/dev/null || true
@@ -337,7 +352,7 @@ cat >"$out/runs.json" <<EOF
         "sources": { "nuclei": "$nuclei_version" },
         "runs": [ { "run": "openapi", "configuration": "dast" }, { "run": "base-url", "configuration": "default" } ]
       },
-      "command": "nuclei -t <templates> -l openapi.yaml -im openapi -dast -var <path examples and optional query values> -H <token> -jsonl; nuclei -t <templates> -u http://app:8080 -H <token> -jsonl",
+      "command": "nuclei -no-mhe -t <templates> -l openapi.yaml -im openapi -dast -var <path examples and optional query values> -H <token> -jsonl; nuclei -no-mhe -t <templates> -u http://app:8080 -H <token> -jsonl",
       "scanRoot": "",
       "durationSeconds": { "vulnerable": ${nuclei_seconds[vulnerable]}, "secure": ${nuclei_seconds[secure]} },
       "sarif": { "vulnerable": "nuclei-vulnerable.json", "secure": "nuclei-secure.json" }

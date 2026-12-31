@@ -10,6 +10,9 @@ retired.
 
 - Results: a signed measurement is now published as a release of its own,
   `results-<version>-<date>`. Up to v0.1.7 it is in the measured release.
+- Measurement: Nuclei runs with `-no-mhe`, so a network error of one template
+  cannot shorten a scan, and the measurement stops if a scan does not run to
+  its end. The set of templates is unchanged.
 
 ## [0.1.8] - 2026-12-31
 

@@ -68,6 +68,31 @@
     own .nuclei-ignore is applied, which excludes time-based-sqli, so it is
     no longer in the map.
 
+- tool: nuclei
+  class: dast
+  result: "3 of 15 (VA-SQLI-01, VA-SQLI-02, VA-MISC-01)"
+  suspicion: >-
+    A scan that ends early reports no error and looks like a tool that finds
+    little.
+  checked:
+    - >-
+      Some templates call outside addresses (www.rdap.net,
+      checkip.amazonaws.com), which the bench network does not resolve.
+      Nuclei 3.11.1 records such an error for the scanned host
+      (pkg/protocols/common/hosterrorscache) and can then send it no more
+      requests. Local runs on the released 0.1.8 images logged this at the
+      end of the scan, with complete findings.
+    - >-
+      Run time and findings of the published measurements (0.1.1 to 0.1.7):
+      187 to 195 s on the vulnerable build, the same three cases each time.
+  verdict: real result; every scan is now checked for completeness
+  fix: >-
+    tools/bench-dast.sh runs Nuclei with -no-mhe, which turns this host
+    check off, and stops the measurement if a log says that the application
+    was skipped or does not say that the scan completed. The logs are kept
+    with the reports. Full run on the released 0.1.8 images, 2026-12-31:
+    180 s on the vulnerable build, no skipped host, the same three cases.
+
 - tool: zap
   class: dast
   result: "2 of 15 (VA-SQLI-01, VA-SQLI-02; VA-SSTI-01 outside the scope)"

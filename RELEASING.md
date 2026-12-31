@@ -90,7 +90,7 @@ gh run watch
 
 | Job | What it does |
 |---|---|
-| `measure` | stops if a measurement of this version is already published for the day; `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports in `reports` |
+| `measure` | stops if a measurement of this version is already published for the day; `task results:fetch`: the release's `SHA256SUMS` must be signed by `release.yml@refs/tags/v1.0.0`, every file must match it, both images must carry that signature and are pulled by digest; then `task bench`, `task bench:dast` on the released images and `task score`. The results are in the job summary and the `results` artifact, the raw reports and the logs of the Nuclei scans in `reports`, which is kept after a failed measurement too |
 | `publish` | after the approval in the environment `results`: `cosign sign-blob` (keyless) of `gobreakx-results-1.0.0-<date>.json`, check of the signature, the signed files as the artifact `results-signed`; then `tools/results-release.sh` creates the release `results-v1.0.0-<date>` with the file, its `.sigstore.json` bundle and the `.md` summary; an existing tag or release is never replaced |
 
 The tag of a measurement's release points to the commit of `main` that the
@@ -117,7 +117,9 @@ Approve `publish` only after reviewing the results: every unclassified
 finding (the results count the ones not covered by
 `bench/known-noise.yaml`) and every conspicuous result of a tool
 (`bench/tool-review.yaml`: a broken run is fixed first, a real result
-gets its reason). Reject it otherwise; nothing is signed or published.
+gets its reason). Compare each tool's run time and findings with the last
+measurement too: a scan that ended early looks like a tool that finds
+little. Reject it otherwise; nothing is signed or published.
 
 The same steps run locally for development; their results are never
 published:
