@@ -218,11 +218,11 @@ func New(cfg Config) (*App, error) {
 	return a, nil
 }
 
-// extensions are optional modules that a build tag compiles in; each may
-// add routes and wrap the handler. The default builds have none.
+// extensions are the modules compiled into this build; each may add routes
+// and wrap the handler.
 var extensions []func(Config, *App) error
 
-// RegisterExtension adds an optional module. Call it from an init function.
+// RegisterExtension adds a module. Call it from an init function.
 func RegisterExtension(f func(Config, *App) error) { extensions = append(extensions, f) }
 
 // Close releases resources held by the application.

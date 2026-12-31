@@ -30,6 +30,9 @@ const warning = `
   -allow-remote.
 `
 
+// defaultBaseURL is the public URL of an application on this machine.
+const defaultBaseURL = "http://localhost:8080"
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck(envOr("GBX_LISTEN", "127.0.0.1:8080")))
@@ -72,7 +75,7 @@ func main() {
 func config(data string) (app.Config, error) {
 	cfg := app.Config{
 		DataDir:      data,
-		BaseURL:      strings.TrimSuffix(envOr("GBX_BASE_URL", "http://localhost:8080"), "/"),
+		BaseURL:      strings.TrimSuffix(envOr("GBX_BASE_URL", defaultBaseURL), "/"),
 		PartnerFeeds: os.Getenv("GBX_PARTNER_FEEDS"),
 		OIDC: auth.OIDCConfig{
 			Issuer:       os.Getenv("GBX_OIDC_ISSUER"),
@@ -111,30 +114,6 @@ func keyFromEnv(name string) ([]byte, error) {
 	}
 	slog.Warn("generated a key for this run; set it to keep tokens valid across restarts", "env", name)
 	return key, nil
-}
-
-// healthcheck asks the local server for /healthz (the container image has
-// no shell or curl).
-func healthcheck(listen string) int {
-	_, port, err := net.SplitHostPort(listen)
-	if err != nil {
-		return 1
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/healthz", nil)
-	if err != nil {
-		return 1
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return 1
-	}
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return 1
-	}
-	return 0
 }
 
 func envOr(key, def string) string {

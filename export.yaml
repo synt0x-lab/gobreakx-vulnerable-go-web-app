@@ -9,4 +9,4 @@ history: cases/VA-SECRET-02/history.yaml
 requireCoverage: true
 # Files that differ between the trees although they belong to no case: the
 # secure build does more there than the fixes of the cases.
-beyondCases: [internal/auth/apitoken.go, internal/auth/credentials.go]
+beyondCases: [cmd/gobreakx/healthcheck.go, internal/app/ownhost.go, internal/auth/apitoken.go, internal/auth/credentials.go]

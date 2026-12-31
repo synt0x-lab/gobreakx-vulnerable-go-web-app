@@ -1,0 +1,7 @@
+# Added to deploy/compose.yaml by tools/bench-dast.sh, for both builds: the
+# scanners reach the application under this address, so it is the one that
+# the application has as its public URL.
+services:
+  app:
+    environment:
+      GBX_BASE_URL: http://app:8080

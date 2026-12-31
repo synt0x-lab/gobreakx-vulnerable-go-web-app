@@ -28,6 +28,11 @@ import (
 	"time"
 )
 
+// shopHost is the application's public address: where the browser returns to
+// after paying, and the Host of the payment notification, which is sent over
+// the internal network.
+const shopHost = "localhost:8080"
+
 var feeds = map[string]map[string]any{
 	"rust-meetup.json": {
 		"title": "Rust Meetup: Async in Practice", "venue": "Hall A", "capacity": 80,
@@ -95,7 +100,7 @@ func main() {
 			http.Error(w, "the shop did not accept the notification", http.StatusBadGateway)
 			return
 		}
-		http.Redirect(w, r, "http://localhost:8080/#/tickets", http.StatusSeeOther)
+		http.Redirect(w, r, "http://"+shopHost+"/#/tickets", http.StatusSeeOther)
 	})
 
 	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -121,6 +126,7 @@ func send(ctx context.Context, url string, secret []byte, ticket, amount int64, 
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Host = shopHost
 	req.Header.Set("X-Signature", hex.EncodeToString(m.Sum(nil)))
 	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G704: URL from the operator's configuration
 	if err != nil {

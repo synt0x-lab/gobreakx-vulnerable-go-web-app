@@ -126,8 +126,11 @@ func Start(t *testing.T, opts ...Option) *Env {
 		t.Fatal(err)
 	}
 	env := &Env{DataDir: data, DB: conn, Mail: &mail.Memory{}, Log: &SyncBuffer{}, PaymentSecret: randomBytes(t)}
+	// The address of the server is the application's public URL.
+	env.srv = httptest.NewUnstartedServer(nil)
+	t.Cleanup(func() { _ = env.srv.Listener.Close() })
 	acfg := app.Config{
-		DB: conn, DataDir: data, BaseURL: "https://events.example.org", Key: randomBytes(t),
+		DB: conn, DataDir: data, BaseURL: "https://" + env.srv.Listener.Addr().String(), Key: randomBytes(t),
 		PaymentSecret: env.PaymentSecret, Mailer: env.Mail,
 		AccessLog: slog.New(slog.NewJSONHandler(env.Log, nil)),
 	}
@@ -143,7 +146,8 @@ func Start(t *testing.T, opts ...Option) *Env {
 	wctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { a.Jobs.Work(wctx, 50*time.Millisecond); close(done) }()
-	env.srv = httptest.NewTLSServer(a)
+	env.srv.Config.Handler = a
+	env.srv.StartTLS()
 	env.URL = env.srv.URL
 	ops := httptest.NewTLSServer(a.Ops)
 	env.OpsURL = ops.URL

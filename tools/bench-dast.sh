@@ -17,6 +17,12 @@
 # token. Nuclei runs twice: its DAST templates fuzz the operations of
 # api/openapi.yaml, and its default templates probe the base URL.
 #
+# The application's public URL is the address that the scanners use
+# (tools/bench-dast.compose.yaml), because the secure build answers only for
+# the host in it. Before each scan, requests from the scanners' network must
+# be answered with 200; otherwise the measurement stops, instead of scanning
+# error responses.
+#
 # ZAP runs with -silent: zap-api-scan.py then neither updates the add-ons
 # of the image nor installs pscanrulesBeta, so the pinned image digest pins
 # the rules. A hook (tools/zap-hooks.py) reads the add-ons of the scanning
@@ -66,9 +72,11 @@ if [[ -n $images ]]; then
 else
 	tree=$repo
 fi
-compose=(docker compose -f "$tree/deploy/compose.yaml")
+compose=(docker compose -f "$tree/deploy/compose.yaml" -f "$repo/tools/bench-dast.compose.yaml")
 network=gobreakx_internal
+app_host=app:8080
 mkdir -p "$out/zap" "$out/nuclei"
+rm -f "$out/runs.json" # a stopped measurement leaves none
 chmod 0777 "$out/zap" "$out/nuclei" # the containers write as their own users
 
 templates="$repo/.tools/nuclei-templates-$templates_version"
@@ -88,13 +96,66 @@ declare -A seconds nuclei_seconds addons
 
 # wait_up waits until the application answers through the edge proxy.
 # Compose's --wait is not used: some Compose releases fail it for services
-# whose healthcheck is disabled (edge, partner), others accept it.
+# whose healthcheck is disabled (edge, partner), others accept it. An answer
+# other than 200 stops the measurement at once.
 wait_up() {
-	if ! curl -fsS -o /dev/null --retry 90 --retry-delay 2 --retry-all-errors --max-time 5 \
-		http://127.0.0.1:8080/api/v1/events; then
-		echo "bench-dast: the $1 build did not answer on 127.0.0.1:8080" >&2
+	local status
+	status=$(curl -sS -o /dev/null -w '%{http_code}' --retry 90 --retry-delay 2 --retry-all-errors --max-time 5 \
+		-H "Host: $app_host" http://127.0.0.1:8080/api/v1/events) || status=none
+	if [[ $status != 200 ]]; then
+		echo "bench-dast: the $1 build did not answer http://$app_host/api/v1/events on 127.0.0.1:8080 with 200 (HTTP status: $status)" >&2
 		"${compose[@]}" ps -a >&2
 		"${compose[@]}" logs --no-color --tail 50 app edge >&2
+		exit 1
+	fi
+}
+
+# api_token signs in as an organizer through the edge proxy and prints a new
+# API token. The session cookie is copied by hand: curl does not send one
+# that is for HTTPS only to http://app:8080.
+api_token() {
+	python3 - "$app_host" <<'PY'
+import http.client, json, sys
+
+host = sys.argv[1]
+
+
+def post(path, body, headers):
+    c = http.client.HTTPConnection("127.0.0.1", 8080, timeout=10)
+    c.request("POST", path, body, {"Host": host, **headers})
+    r = c.getresponse()
+    data = r.read()
+    if r.status not in (200, 201):
+        sys.exit("bench-dast: POST %s: HTTP %d" % (path, r.status))
+    return r, json.loads(data)
+
+
+user = {"email": "alice@example.org", "password": "breakpoint-demo"}
+r, _ = post("/api/v1/session", json.dumps(user), {"Content-Type": "application/json"})
+cookie = r.getheader("Set-Cookie").split(";")[0]
+print(post("/api/v1/tokens", None, {"Cookie": cookie, "Origin": "http://" + host})[1]["token"])
+PY
+}
+
+# check_target <variant> <token> stops the measurement unless the
+# application answers the scanners' requests: from their network, under the
+# address that they get, without and with the API token.
+check_target() {
+	if ! docker run --rm -i --network "$network" --entrypoint python3 "$zap_image" - "http://$app_host" "$2" >&2 <<'PY'; then
+import sys, urllib.error, urllib.request
+
+base, token = sys.argv[1:]
+for path, headers in (("/", {}), ("/api/v1/events", {}), ("/api/v1/me", {"Authorization": "Bearer " + token})):
+    try:
+        status = urllib.request.urlopen(urllib.request.Request(base + path, headers=headers), timeout=10).status
+    except urllib.error.HTTPError as e:
+        status = e.code
+    except OSError as e:
+        sys.exit("bench-dast: GET %s%s: %s" % (base, path, e))
+    if status != 200:
+        sys.exit("bench-dast: GET %s%s: HTTP %d, want 200" % (base, path, status))
+PY
+		echo "bench-dast: the $1 build does not answer the scanners at http://$app_host; nothing was measured" >&2
 		exit 1
 	fi
 }
@@ -158,13 +219,8 @@ for variant in vulnerable secure; do
 	fi
 	wait_up "$variant"
 
-	jar=$(mktemp)
-	curl -fsS -c "$jar" -H 'Content-Type: application/json' \
-		-d '{"email":"alice@example.org","password":"breakpoint-demo"}' \
-		http://127.0.0.1:8080/api/v1/session >/dev/null
-	token=$(curl -fsS -b "$jar" -X POST -H 'Origin: http://127.0.0.1:8080' \
-		http://127.0.0.1:8080/api/v1/tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
-	rm -f "$jar"
+	token=$(api_token) || { echo "bench-dast: no API token from the $variant build at http://$app_host" >&2; exit 1; }
+	check_target "$variant" "$token"
 
 	cp "$tree/api/openapi.yaml" "$out/zap/openapi.yaml"
 	cp "$repo/tools/zap-hooks.py" "$out/zap/zap-hooks.py"
@@ -236,7 +292,7 @@ cat >"$out/runs.json" <<EOF
       "version": "$zap_version",
       "digest": "${zap_image#*@}",
       "image": "$zap_image",
-      "config": "API scan of api/openapi.yaml, default policy, the add-ons of the image (-silent: no add-on update or install), organizer API token$target",
+      "config": "API scan of api/openapi.yaml, default policy, the add-ons of the image (-silent: no add-on update or install), organizer API token, public URL of the application http://$app_host$target",
       "format": "zap-json",
       "command": "zap-api-scan.py -t openapi.yaml -f openapi -O http://app:8080 -J <report> -I --hook zap-hooks.py -z '-silent <replacer rule: Authorization: Bearer <token>>'",
       "addons": ${addons[vulnerable]},
@@ -251,7 +307,7 @@ cat >"$out/runs.json" <<EOF
       "version": "$nuclei_version",
       "digest": "${nuclei_image#*@}",
       "image": "$nuclei_image",
-      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): $templates_dast DAST templates on the OpenAPI operations, $templates_default default templates on the base URL, the templates' .nuclei-ignore applied; organizer API token$target",
+      "config": "nuclei-templates v$templates_version (sha256:$templates_sha256): $templates_dast DAST templates on the OpenAPI operations, $templates_default default templates on the base URL, the templates' .nuclei-ignore applied; organizer API token, public URL of the application http://$app_host$target",
       "format": "nuclei-jsonl",
       "ruleCWE": { "go-pprof-debug": [489], "debug-vars": [489], "sqli-error-based": [89] },
       "ruleMapX": {

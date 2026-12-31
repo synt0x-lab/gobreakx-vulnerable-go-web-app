@@ -73,6 +73,6 @@ func WithOIDC(p *IDP) Option {
 		c.OIDC.Issuer = p.URL
 		c.OIDC.ClientID = ClientID
 		c.OIDC.ClientSecret = "test"
-		c.OIDC.RedirectURL = "https://events.example.org/auth/oidc/callback"
+		c.OIDC.RedirectURL = c.BaseURL + "/auth/oidc/callback"
 	}
 }
