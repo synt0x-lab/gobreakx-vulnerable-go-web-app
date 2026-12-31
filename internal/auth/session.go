@@ -37,7 +37,7 @@ func (s *Service) SignIn(w http.ResponseWriter, r *http.Request) {
 		rejectSignIn(w, known)
 		return
 	}
-	if err := s.startSession(w, r, row.ID); err != nil {
+	if err := s.startSession(w, r, row); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}

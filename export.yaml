@@ -7,3 +7,6 @@ readme: tools/gbx-export/README.export.md
 matchPolicy: tools/gbx-export/MATCH-POLICY.md
 history: cases/VA-SECRET-02/history.yaml
 requireCoverage: true
+# Files that differ between the trees although they belong to no case: the
+# secure build does more there than the fixes of the cases.
+beyondCases: [internal/auth/apitoken.go, internal/auth/credentials.go]

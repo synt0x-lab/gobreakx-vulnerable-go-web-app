@@ -13,7 +13,11 @@ import (
 // case's fix_files, and every fix_files entry must differ between the trees.
 // Without it, a fix outside the case's locations (VA-SSRF-02's guarded client
 // in v0.1.2) silently drops out of the case's fix diff.
-func checkFixFiles(r *result) []string {
+//
+// A difference that belongs to no case is listed in beyondCases (export.yaml)
+// instead, and no fix diff shows it. Such a file must differ between the
+// trees and must not belong to a case.
+func checkFixFiles(r *result, beyondCases []string) []string {
 	vuln, sec := r.trees[gt.Vulnerable], r.trees[gt.Secure]
 	differs := func(name string) bool {
 		a, okA := vuln.files[name]
@@ -38,6 +42,17 @@ func checkFixFiles(r *result) []string {
 			}
 		}
 	}
+	for _, f := range beyondCases {
+		if covered[f] {
+			problems = append(problems, fmt.Sprintf("beyondCases: %q belongs to a case", f))
+		}
+		if !differs(f) {
+			problems = append(problems, fmt.Sprintf("beyondCases: %q does not differ between the trees", f))
+		}
+	}
+	for _, f := range beyondCases {
+		covered[f] = true
+	}
 	names := map[string]bool{}
 	for _, t := range []*tree{vuln, sec} {
 		for n := range t.files {
@@ -52,7 +67,7 @@ func checkFixFiles(r *result) []string {
 	}
 	sort.Strings(missing)
 	for _, n := range missing {
-		problems = append(problems, fmt.Sprintf("%s differs between the trees but holds no case location and is in no case's fix_files", n))
+		problems = append(problems, fmt.Sprintf("%s differs between the trees but holds no case location and is in no case's fix_files or in beyondCases", n))
 	}
 	return problems
 }

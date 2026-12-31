@@ -39,6 +39,9 @@ type config struct {
 	Include []string `yaml:"include"`
 	// Exclude lists path prefixes that are never exported.
 	Exclude []string `yaml:"exclude"`
+	// BeyondCases are exported files that differ between the trees and
+	// belong to no case; no fix diff shows them.
+	BeyondCases []string `yaml:"beyondCases"`
 	// Readme is the neutral README of the exported trees.
 	Readme string `yaml:"readme"`
 	// MatchPolicy is the MATCH-POLICY.md shipped with the ground truth.
@@ -144,7 +147,7 @@ func export(root, version string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if problems := checkFixFiles(r); len(problems) > 0 {
+	if problems := checkFixFiles(r, cfg.BeyondCases); len(problems) > 0 {
 		return nil, fmt.Errorf("fix diff check failed (%d):\n  %s", len(problems), strings.Join(problems, "\n  "))
 	}
 	if problems := checkCoverage(r.gt.Cases); cfg.RequireCoverage && len(problems) > 0 {

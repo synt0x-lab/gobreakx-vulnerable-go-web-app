@@ -23,38 +23,28 @@ const (
 func (s *Service) CreateApiToken(w http.ResponseWriter, r *http.Request) { //nolint:revive // name from the API
 	u, _ := UserFrom(r.Context())
 	now := s.now()
-	claims := jwt.RegisteredClaims{
-		Issuer:    tokenIssuer,
-		Subject:   strconv.FormatUint(u.ID, 10),
-		Audience:  jwt.ClaimStrings{tokenAudience},
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(tokenTTL)),
-	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.apiTokenKey())
+	expires := jwt.NewNumericDate(now.Add(tokenTTL))
+	token, err := s.newAPIToken(r, now, expires)
 	if err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}
-	audit.Log(r.Context(), s.q, u.ID, 0, "token.issued", map[string]any{"expires": claims.ExpiresAt.Time})
+	audit.Log(r.Context(), s.q, u.ID, 0, "token.issued", map[string]any{"expires": expires.Time})
 	httpx.JSON(w, http.StatusCreated, api.Token{Token: token})
 }
 
-// verifyAPIToken returns the user ID of a valid API token.
-func (s *Service) verifyAPIToken(token string) (uint64, bool) {
-	var claims jwt.RegisteredClaims
+// verifyAPIToken reports whether an API token is valid and stores its
+// content in claims.
+func (s *Service) verifyAPIToken(token string, claims jwt.Claims) bool {
 	// The key function does not look at the token's algorithm; the parser
 	// option WithValidMethods refuses every algorithm but HS256 before the
 	// key is used.
 	// gbx:VA-AUTH-03 sink
-	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return s.apiTokenKey(), nil },
+	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) { return s.apiTokenKey(), nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithIssuer(tokenIssuer), jwt.WithAudience(tokenAudience), jwt.WithExpirationRequired(),
 		jwt.WithTimeFunc(s.now))
-	if err != nil {
-		return 0, false
-	}
-	id, err := strconv.ParseUint(claims.Subject, 10, 64)
-	return id, err == nil
+	return err == nil
 }
 
 // CheckinCode returns the code shown as a ticket's QR code: the ticket ID

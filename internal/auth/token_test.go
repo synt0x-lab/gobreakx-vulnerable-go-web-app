@@ -52,7 +52,7 @@ func TestTokenFromOtherInstallation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.verifyAPIToken(token); ok {
+	if s.verifyAPIToken(token, &jwt.RegisteredClaims{}) {
 		t.Fatal("token of another installation accepted")
 	}
 }

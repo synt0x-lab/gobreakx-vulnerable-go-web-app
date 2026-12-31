@@ -148,7 +148,7 @@ func (s *Service) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		httpx.Message(w, http.StatusForbidden, "the identity provider did not confirm the e-mail address")
 		return
 	}
-	if err := s.startSession(w, r, id); err != nil {
+	if err := s.startSession(w, r, store.User{ID: id}); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}

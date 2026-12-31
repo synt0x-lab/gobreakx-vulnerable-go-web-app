@@ -253,7 +253,7 @@ func TestCheckFixFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := checkFixFiles(r); len(p) != 0 {
+	if p := checkFixFiles(r, nil); len(p) != 0 {
 		t.Fatalf("fixture: %v", p)
 	}
 	var demo *gt.Case
@@ -263,11 +263,48 @@ func TestCheckFixFiles(t *testing.T) {
 		}
 	}
 	demo.FixFiles = nil
-	if p := checkFixFiles(r); len(p) != 1 || !strings.Contains(p[0], "go.mod differs") {
+	if p := checkFixFiles(r, nil); len(p) != 1 || !strings.Contains(p[0], "go.mod differs") {
 		t.Errorf("uncovered go.mod: got %v", p)
 	}
 	demo.FixFiles = []string{"go.mod", "LICENSE"}
-	if p := checkFixFiles(r); len(p) != 1 || !strings.Contains(p[0], `fix_files "LICENSE" does not differ`) {
+	if p := checkFixFiles(r, nil); len(p) != 1 || !strings.Contains(p[0], `fix_files "LICENSE" does not differ`) {
 		t.Errorf("unchanged fix_files entry: got %v", p)
+	}
+}
+
+// A file that differs between the trees and belongs to no case must be
+// listed in beyondCases, and only such a file may be.
+func TestCheckBeyondCases(t *testing.T) {
+	r, err := export(fixture, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const extra = "internal/shop/extra.go"
+	r.trees[gt.Vulnerable].files[extra] = &file{data: []byte("package shop\n")}
+	r.trees[gt.Secure].files[extra] = &file{data: []byte("package shop\n\nconst limit = 10\n")}
+	for _, tc := range []struct {
+		name   string
+		beyond []string
+		want   string // part of the only problem; empty for none
+	}{
+		{"listed", []string{extra}, ""},
+		{"not listed", nil, extra + " differs between the trees"},
+		{"another file listed", []string{extra, "LICENSE"}, `"LICENSE" does not differ`},
+		{"unknown file listed", []string{extra, "internal/shop/none.go"}, `"internal/shop/none.go" does not differ`},
+		{"file with a marker", []string{extra, "internal/shop/find.go"}, `"internal/shop/find.go" belongs to a case`},
+		{"file in fix_files", []string{extra, "go.mod"}, `"go.mod" belongs to a case`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := checkFixFiles(r, tc.beyond)
+			if tc.want == "" {
+				if len(p) != 0 {
+					t.Errorf("problems %v, want none", p)
+				}
+				return
+			}
+			if len(p) != 1 || !strings.Contains(p[0], tc.want) {
+				t.Errorf("problems %v, want one with %q", p, tc.want)
+			}
+		})
 	}
 }

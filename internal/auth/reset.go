@@ -19,6 +19,8 @@ const resetTTL = 30 * time.Minute
 // minPasswordLen is the shortest password accepted when one is set.
 const minPasswordLen = 10
 
+var errResetCode = errors.New("invalid or expired reset code")
+
 // RequestPasswordReset handles POST /api/v1/password-reset. The answer is
 // the same whether or not the account exists.
 func (s *Service) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
@@ -69,27 +71,12 @@ func (s *Service) ConfirmPasswordReset(w http.ResponseWriter, r *http.Request) {
 		httpx.Message(w, http.StatusBadRequest, "the password must be at least 10 characters long")
 		return
 	}
-	h := tokenHash(req.Token)
-	n, err := s.q.UsePasswordReset(r.Context(), store.UsePasswordResetParams{TokenHash: h, ExpiresAt: s.now().UTC()})
-	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	if n != 1 {
+	userID, err := s.credentials.resetPassword(r.Context(), tokenHash(req.Token), s.now().UTC(), req.Password)
+	if errors.Is(err, errResetCode) {
 		httpx.Message(w, http.StatusBadRequest, "invalid or expired reset code")
 		return
 	}
-	userID, err := s.q.GetPasswordReset(r.Context(), h)
 	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	hash, err := HashPassword(req.Password)
-	if err != nil {
-		httpx.Internal(w, r, err)
-		return
-	}
-	if err := s.q.SetPassword(r.Context(), store.SetPasswordParams{PasswordHash: hash, ID: userID}); err != nil {
 		httpx.Internal(w, r, err)
 		return
 	}

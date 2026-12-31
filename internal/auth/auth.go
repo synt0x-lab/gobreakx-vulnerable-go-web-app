@@ -71,10 +71,11 @@ type Config struct {
 
 // Service signs users in and out and resolves sessions.
 type Service struct {
-	q    *store.Queries
-	jobs *jobs.Queue
-	cfg  Config
-	now  func() time.Time
+	q           *store.Queries
+	credentials credentials
+	jobs        *jobs.Queue
+	cfg         Config
+	now         func() time.Time
 	// dummyHash is verified when the e-mail address is unknown, so that
 	// both cases take the same time.
 	dummyHash string
@@ -90,7 +91,7 @@ func NewService(db *sql.DB, jq *jobs.Queue, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{q: store.New(db), jobs: jq, cfg: cfg, now: time.Now, dummyHash: h}
+	s := &Service{q: store.New(db), credentials: newCredentials(db), jobs: jq, cfg: cfg, now: time.Now, dummyHash: h}
 	if cfg.OIDC.Issuer != "" {
 		s.oidc = &oidcClient{cfg: cfg.OIDC}
 	}
@@ -185,14 +186,14 @@ func (s *Service) authenticate(r *http.Request) (*User, error) {
 		if !ok {
 			return nil, nil
 		}
-		id, ok := s.verifyAPIToken(token)
+		row, ok, err = s.apiTokenUser(r.Context(), token)
 		if !ok {
-			id, ok = s.verifySSOToken(r.Context(), token)
+			var id uint64
+			if id, ok = s.verifySSOToken(r.Context(), token); !ok {
+				return nil, nil
+			}
+			row, err = s.q.GetUser(r.Context(), id)
 		}
-		if !ok {
-			return nil, nil
-		}
-		row, err = s.q.GetUser(r.Context(), id)
 	} else {
 		c, cerr := r.Cookie(CookieName)
 		if cerr != nil {
@@ -209,15 +210,13 @@ func (s *Service) authenticate(r *http.Request) (*User, error) {
 	return &User{ID: row.ID, Email: row.Email, Name: row.Name, PlatformAdmin: row.PlatformAdmin}, nil
 }
 
-// startSession creates a session for userID and sets its cookie.
-func (s *Service) startSession(w http.ResponseWriter, r *http.Request, userID uint64) error {
+// startSession creates a session for u and sets its cookie.
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, u store.User) error {
 	token, err := s.sessionToken(r)
 	if err != nil {
 		return err
 	}
-	if err := s.q.CreateSession(r.Context(), store.CreateSessionParams{
-		TokenHash: tokenHash(token), UserID: userID, ExpiresAt: s.now().UTC().Add(sessionTTL),
-	}); err != nil {
+	if err := s.credentials.saveSession(r.Context(), tokenHash(token), u, s.now().UTC().Add(sessionTTL)); err != nil {
 		return err
 	}
 	// gbx:VA-MISC-02 hop1
