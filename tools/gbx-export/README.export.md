@@ -36,7 +36,7 @@ Flags have environment equivalents; the main ones:
 | `GBX_LISTEN` | listen address, loopback unless `GBX_ALLOW_REMOTE=1` |
 | `GBX_DSN` | MySQL DSN |
 | `GBX_DATA` | directory for uploaded slides |
-| `GBX_BASE_URL` | public URL, used in e-mail links |
+| `GBX_BASE_URL` | public URL: the address that browsers use for the application, also used in e-mail links |
 | `GBX_KEY`, `GBX_PAYMENT_SECRET` | signing key and the payment provider's shared secret (at least 32 bytes) |
 | `GBX_SMTP`, `GBX_MAIL_FROM` | outgoing mail |
 | `GBX_OUTBOUND_ALLOW` | host names that imports and webhooks may reach although they resolve to internal addresses |

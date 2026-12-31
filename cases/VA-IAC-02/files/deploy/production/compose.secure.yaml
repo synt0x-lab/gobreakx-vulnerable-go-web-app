@@ -1,7 +1,7 @@
 # Example deployment on a single host: the application with its database.
-# Put a TLS-terminating reverse proxy in front of port 8080, which is
-# published on loopback only; the database is reachable only from the
-# application's network.
+# Put a TLS-terminating reverse proxy that passes on the Host header in
+# front of port 8080, which is published on loopback only; the database is
+# reachable only from the application's network.
 #
 #   GBX_KEY=... GBX_PAYMENT_SECRET=... MYSQL_ROOT_PASSWORD=... GBX_DB_PASSWORD=... \
 #     docker compose -f deploy/production/compose.yaml up -d --build

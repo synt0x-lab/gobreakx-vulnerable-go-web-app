@@ -36,8 +36,11 @@ and `fetchFeed` in `internal/events/fetch.go`.
 
 The secure build accepts only `http` and `https` URLs without user
 information, and fetches them with `netguard.Client`. That client checks
-the resolved IP address of every connection it opens and refuses loopback,
-private, link-local, shared and unspecified addresses. Because the check
-runs at connection time, it also covers redirects and DNS answers that
-change between lookups. Hosts the operator lists in `GBX_OUTBOUND_ALLOW`
-(the partner sandbox in the Compose environment) are the only exception.
+the resolved IP address of every connection it opens and refuses every
+address that is not public: loopback, private, link-local, shared,
+multicast and unspecified addresses, and special-purpose networks such as
+reserved and documentation ranges and IPv6 transition addresses (NAT64,
+6to4, Teredo). Because the check runs at connection time, it also covers
+redirects and DNS answers that change between lookups. Hosts the operator
+lists in `GBX_OUTBOUND_ALLOW` (the partner sandbox in the Compose
+environment) are the only exception.

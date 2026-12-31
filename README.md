@@ -64,7 +64,11 @@ Demo accounts (password `breakpoint-demo`): `olivia@example.org` (owner),
 
 1. Scan `gobreakx-<ver>-vulnerable-src.tar.gz` and
    `gobreakx-<ver>-secure-src.tar.gz` (or, for a DAST tool, the running
-   vulnerable and secure builds) with the same configuration.
+   vulnerable and secure builds) with the same configuration. The secure
+   build answers only for the host in `GBX_BASE_URL` (`localhost` by
+   default) and refuses any other with `421`: for a DAST tool, set it in
+   both builds to the address the tool uses, as
+   [tools/bench-dast.compose.yaml](tools/bench-dast.compose.yaml) does.
 2. Score the reports against the ground truth:
 
    ```sh

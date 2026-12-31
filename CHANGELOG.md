@@ -8,9 +8,27 @@ retired.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-31
+
 - Fixed in both builds: the address filter for outbound requests now also
   refuses special-purpose networks, such as reserved and documentation
-  ranges and IPv6 addresses that embed an IPv4 address.
+  ranges and IPv6 transition addresses.
+- Secure build: a password reset now ends the user's sessions and makes the
+  user's API tokens and other reset links invalid. API tokens issued by an
+  earlier version are no longer accepted; create new ones.
+- Secure build: the application now answers only for the host in
+  `GBX_BASE_URL`, on any port, and refuses every other host with `421`;
+  `localhost`, `127.0.0.1` and `[::1]` count as the same host. Set it to the
+  address that browsers use, with a non-ASCII host name in its `xn--` form;
+  the application does not start with an invalid one. A reverse proxy must
+  pass on the original `Host`, and health probes must send it.
+  `GBX_OIDC_REDIRECT_URL` must use the same host, and so must
+  `GBX_OIDC_ISSUER` if `GBX_OIDC_UPSTREAM` is set.
+- Measurement: ZAP and Nuclei now run with `http://app:8080` as the public
+  URL of both builds, and the measurement stops if a build does not answer
+  them there.
+- The cases, their markers and the scoring are unchanged. Some line numbers
+  in the ground truth moved with the code.
 
 ## [0.1.7] - 2026-12-24
 

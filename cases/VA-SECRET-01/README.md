@@ -17,8 +17,9 @@ installation. Rotating the key needs a new release.
 
 ## Where
 
-`internal/auth/tokenkey.go`, `apiTokenKey`, used by `CreateApiToken` and
-`verifyAPIToken` in `internal/auth/token.go`.
+`internal/auth/tokenkey.go`, `apiTokenKey`, used by `newAPIToken` in
+`internal/auth/apitoken.go` to sign tokens and by `verifyAPIToken` in
+`internal/auth/token.go` to verify them.
 
 ## Exploitation
 

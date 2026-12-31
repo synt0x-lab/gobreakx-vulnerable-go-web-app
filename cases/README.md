@@ -40,6 +40,11 @@ hints:                          # practice mode: from vague to the full solution
   solution: "…"
 ```
 
+A file that differs between the two trees belongs to a case: it holds one of
+the case's locations, or the case lists it in `fix_files` (for example
+`go.sum`). Files in which the secure build does more than fix the cases are
+listed under `beyondCases` in `export.yaml` instead; no fix diff shows them.
+
 ## `README.md`
 
 The first line is `# <id>: <title>`, exactly as in `case.yaml`. Then these
